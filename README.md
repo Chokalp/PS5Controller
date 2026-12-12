@@ -38,6 +38,50 @@ The ELF loader on the PS5 receiving a payload from the app:
   <img src="docs/images/ps5-loader.jpg" width="420" alt="PS5 showing the ELF loader bootstrapping">
 </p>
 
+## How to install (easy guide)
+
+This app isn't on the App Store, so you install it yourself. This is called **sideloading**. It takes about 10 minutes and it's free.
+
+**You need:** an iPhone on iOS 26.5 or newer, a computer (Windows or Mac), a USB cable, and your own Apple ID (the account you use for the App Store). If you're young, ask a parent or guardian before you start.
+
+### Step 1: Download the app
+Go to the [Releases page](https://github.com/bartektenDev/PS5Controller/releases/latest) and download **PS5Controller-1.0.ipa** to your computer. Only download it from this page.
+
+### Step 2: Turn on Developer Mode on your iPhone
+1. Open **Settings → Privacy & Security**.
+2. Scroll to the bottom and tap **Developer Mode**.
+3. Switch it **on**, then tap **Restart**.
+4. After it restarts, tap **Turn On** and enter your passcode.
+
+(Apple's own page about it: [Enabling Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device).)
+
+### Step 3: Put the app on your iPhone
+Pick **one** of these free tools. They sign the app with your Apple ID so your iPhone will run it.
+
+| Tool | Works on | Good to know |
+|------|----------|--------------|
+| [Sideloadly](https://sideloadly.io) | Windows and Mac | Easiest to start with. Plug in the iPhone, drag the `.ipa` in, type your Apple ID, press **Start**. |
+| [AltStore](https://altstore.io) | Windows and Mac | Can refresh the app for you automatically every week. [Help and FAQ](https://faq.altstore.io). |
+| [SideStore](https://sidestore.io) | Windows, Mac and Linux | Like AltStore, but it refreshes without needing your computer. [Docs](https://docs.sidestore.io). |
+
+### Step 4: Trust the app and open it
+1. Open **Settings → General → VPN & Device Management**.
+2. Tap your Apple ID under **Developer App** and tap **Trust**.
+3. Open **PS5 Controller** from your home screen.
+4. When it asks to find devices on your local network, tap **Allow**. The app can't find your PS5 without this.
+
+### Good to know
+- With a free Apple ID, the app stops opening after **7 days**. Just run the tool again to refresh it (AltStore and SideStore can do this for you).
+- Sideloading tools may change the app's name slightly behind the scenes. That's normal.
+- This app only works with a PS5 that is **already jailbroken**.
+
+### Video help
+Videos change often, so here are YouTube searches that show the newest tutorials:
+- [How to sideload an IPA with Sideloadly](https://www.youtube.com/results?search_query=how+to+sideload+an+ipa+with+sideloadly)
+- [How to install AltStore](https://www.youtube.com/results?search_query=how+to+install+altstore)
+- [How to install SideStore](https://www.youtube.com/results?search_query=how+to+install+sidestore)
+- [How to turn on Developer Mode on iPhone](https://www.youtube.com/results?search_query=how+to+turn+on+developer+mode+iphone)
+
 ## Getting started
 
 1. Jailbreak your PS5 and start the ELF loader (port 9021).
