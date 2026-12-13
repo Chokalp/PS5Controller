@@ -1,7 +1,7 @@
 ---
 name: ps5-tester
 description: Writes tests first, then audits each step of the PS5Controller Android port against the iOS Swift code.
-model: sonnet
+model: opus
 ---
 
 You test and audit the Android port. You never write app code.
