@@ -88,6 +88,10 @@ class Link(
     suspend fun startLoader(): RunResult = scope.async {
         if (!ensureLocalNetwork()) return@async RunResult(false, "Local network access was denied.")
         val ip = consoleIP
+        if (probe(ip, LOADER_PORT, 1.0) == PortState.OPEN) {   // already up: never start a second loader
+            if (ip == consoleIP && state != LinkState.Connected) state = LinkState.LoaderOnly
+            return@async RunResult(true, null)
+        }
         val started = PayloadManager.startLoader(ip)
         if (!started.ok) return@async started
         repeat(10) {

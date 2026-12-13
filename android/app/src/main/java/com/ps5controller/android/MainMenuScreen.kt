@@ -128,7 +128,7 @@ fun MainMenuScreen(link: Link, onOpen: (MenuTile) -> Unit) {
                         val anticlockwise = clockwise - 360
                         down.consume()
                         while (true) {
-                            val change = awaitPointerEvent().changes.first()
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: continue   // follow the finger that started, ignore others
                             if (!change.pressed) { if (change.isConsumed) armed = false; break }   // cancelled by the system: spring back only
                             val now = angleOf(canvas(change.position))
                             if (now == null) fingerAngle = null
