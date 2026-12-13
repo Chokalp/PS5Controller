@@ -1,5 +1,7 @@
 package com.ps5controller.protocol
 
+import java.security.MessageDigest
+
 /** A payload that ships inside the app (EssentialsScreen.swift); [file] is the asset name without ".elf". */
 data class Package(val file: String, val name: String, val detail: String, val symbol: String) {
     companion object {
@@ -21,3 +23,6 @@ data class Package(val file: String, val name: String, val detail: String, val s
         )
     }
 }
+
+/** Identifies a payload by its content, however it was sent (button, autoloader copy, Remote). */
+fun payloadKey(data: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }

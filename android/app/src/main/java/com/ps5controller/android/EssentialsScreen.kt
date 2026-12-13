@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -32,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ps5controller.protocol.Package
+import com.ps5controller.protocol.payloadKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,6 +49,12 @@ fun EssentialsScreen(link: Link, onClose: () -> Unit) {
     val outcomes = remember { mutableStateMapOf<String, Boolean>() }
     var error by remember { mutableStateOf<String?>(null) }
     var canStart by remember { mutableStateOf(false) }
+
+    val keys by produceState(emptyMap<String, String>()) {
+        value = withContext(Dispatchers.IO) {
+            (Package.essential + Package.more).associate { p -> p.file to context.assets.open("${p.file}.elf").use { payloadKey(it.readBytes()) } }
+        }
+    }
 
     fun send(p: Package) {
         if (sending != null) return
@@ -62,20 +71,22 @@ fun EssentialsScreen(link: Link, onClose: () -> Unit) {
 
     @Composable
     fun row(p: Package) = Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val sent = keys[p.file] in link.sentPayloads
         Text(p.symbol, color = HackCyan, fontSize = 20.sp, modifier = Modifier.width(26.dp))
         val size = remember(p.file) { runCatching { context.assets.open("${p.file}.elf").use { it.available().toLong() } }.getOrDefault(0L) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(p.name, color = Color.White, fontWeight = FontWeight.Bold)
             Text(p.detail, color = Secondary, fontSize = 12.sp)
-            when (outcomes[p.file]) {
-                true -> Text("✔ Sent", color = Green, fontSize = 12.sp)
-                false -> Text("✖ Failed", color = Red, fontSize = 12.sp)
-                null -> Text(android.text.format.Formatter.formatShortFileSize(context, size),
+            when {
+                sent -> Text("✔ Sent", color = Green, fontSize = 12.sp)
+                outcomes[p.file] == false -> Text("✖ Failed", color = Red, fontSize = 12.sp)
+                else -> Text(android.text.format.Formatter.formatShortFileSize(context, size),
                     color = Secondary.copy(0.6f), fontSize = 11.sp)
             }
         }
         if (sending == p.file) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-        else OutlinedButton({ haptic.performHapticFeedback(HapticFeedbackType.LongPress); send(p) }, enabled = sending == null && link.consoleIP.isNotEmpty()) { Text("Send") }
+        else OutlinedButton({ haptic.performHapticFeedback(HapticFeedbackType.LongPress); send(p) }, enabled = sending == null && link.consoleIP.isNotEmpty(),
+            colors = if (sent) ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.Black) else ButtonDefaults.outlinedButtonColors()) { Text(if (sent) "Sent" else "Send") }
     }
 
     Column(Modifier.fillMaxSize().background(Color.Black.copy(0.35f)).statusBarsPadding()) {

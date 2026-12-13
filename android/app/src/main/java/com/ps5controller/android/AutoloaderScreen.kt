@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,8 +22,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -61,10 +66,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.ps5controller.protocol.AutoloadItem
 import com.ps5controller.protocol.Autoloader
+import com.ps5controller.protocol.Package
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.InputStream
 import java.util.UUID
 
 /** Build a list of ELF files, drag them into order, and send them all one after another. */
@@ -83,6 +90,7 @@ fun AutoloaderScreen(
     val running by loader.isRunning.collectAsState()
     val message by loader.message.collectAsState()
     var adding by addingState
+    var choosing by remember { mutableStateOf<Set<Package>?>(null) }   // non-null while the payload list is open
     var confirming by remember { mutableStateOf<UUID?>(null) }
     var dragged by remember { mutableStateOf<UUID?>(null) }
     var dragY by remember { mutableFloatStateOf(0f) }
@@ -90,20 +98,24 @@ fun AutoloaderScreen(
     val idle = !running && !adding
     val hasFiles = items.any { it.kind == AutoloadItem.Kind.FILE }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+    fun <T> add(picked: List<T>, name: (T) -> String, open: (T) -> InputStream) {
+        if (picked.isEmpty()) return
         adding = true
         scope.launch {
             // Read off the main thread: a picked file can come from a slow provider.
             val files = withContext(Dispatchers.IO) {
-                uris.map { uri ->
-                    val bytes = runCatching { context.contentResolver.openInputStream(uri)!!.use { it.readBytes() } }
-                    (context.displayName(uri) ?: uri.lastPathSegment.orEmpty()) to { bytes.getOrThrow().inputStream() }
+                picked.map { p ->
+                    val bytes = runCatching { open(p).use { it.readBytes() } }
+                    name(p) to { bytes.getOrThrow().inputStream() }
                 }
             }
             loader.add(files)
             adding = false
         }
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        add(uris, { context.displayName(it) ?: it.lastPathSegment.orEmpty() }, { context.contentResolver.openInputStream(it)!! })
     }
 
     /** Moves the dragged row past a neighbour once it is half way over it. */
@@ -180,6 +192,7 @@ fun AutoloaderScreen(
             Spacer(Modifier.size(6.dp))
             Card {
                 Action("＋  Add ELF files…", idle) { picker.launch(arrayOf("*/*")) }
+                Action("＋  Add from the app's payloads", idle) { choosing = emptySet() }
                 Action("⏱  Add time delay at the start", idle) { loader.addPause(atStart = true) }
                 Action("⏱  Add time delay at the end", idle) { loader.addPause(atStart = false) }
             }
@@ -198,6 +211,30 @@ fun AutoloaderScreen(
                 else "Sends to ${link.consoleIP}:9021. Keep the app open until it finishes.")
             Spacer(Modifier.size(24.dp))
         }
+    }
+
+    choosing?.let { chosen ->
+        val all = Package.essential + Package.more
+        AlertDialog(
+            onDismissRequest = { choosing = null },
+            title = { Text("App payloads") },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    all.forEach { p ->
+                        Row(Modifier.fillMaxWidth().toggleable(p in chosen) { choosing = if (it) chosen + p else chosen - p }.padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Checkbox(p in chosen, null)
+                            Text(p.name)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton({
+                choosing = null
+                add(all.filter { it in chosen }, { "${it.file}.elf" }, { context.assets.open("${it.file}.elf") })
+            }, enabled = chosen.isNotEmpty()) { Text("Add") } },
+            dismissButton = { TextButton({ choosing = null }) { Text("Cancel") } },
+        )
     }
 }
 

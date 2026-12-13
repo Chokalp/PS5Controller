@@ -14,6 +14,7 @@ import com.ps5controller.protocol.LOADER_PORT
 import com.ps5controller.protocol.PayloadManager
 import com.ps5controller.protocol.PortState
 import com.ps5controller.protocol.RunResult
+import com.ps5controller.protocol.payloadKey
 import com.ps5controller.protocol.probe
 import com.ps5controller.protocol.uploadELF as protocolUpload
 import com.ps5controller.protocol.checkLoader
@@ -42,6 +43,8 @@ class Link(
     private val pad = PadLink(stateFlow)
     var state by mutableStateOf<LinkState>(LinkState.Idle)   // what the screens read
         private set
+    var sentPayloads by mutableStateOf<Set<String>>(emptySet())   // [payloadKey]s the selected PS5 received
+        private set
     var consoleName by mutableStateOf<String?>(null)
         private set
     val isLinked get() = state == LinkState.Connected
@@ -68,6 +71,7 @@ class Link(
     fun select(address: String) {
         val ip = address.trim()
         if (ip.isEmpty()) return
+        if (ip != consoleIP) sentPayloads = emptySet()
         consoleIP = ip
         scope.launch {
             if (!ensureLocalNetwork()) return@launch
@@ -111,7 +115,8 @@ class Link(
         if (!ensureLocalNetwork()) return@async RunResult(false, "Local network access was denied.")
         val ip = consoleIP
         if (ip.isNotEmpty()) withContext(Dispatchers.IO) { listen(ip) }   // as the Swift: listener first
-        protocolUpload(data, ip).also { if (it.ok && active && ip == consoleIP) stateFlow.update { s -> if (s == LinkState.Connected) s else LinkState.Connecting } }
+        val key = withContext(Dispatchers.Default) { payloadKey(data) }
+        protocolUpload(data, ip).also { if (ip == consoleIP) sentPayloads = if (it.ok) sentPayloads + key else sentPayloads - key }.also { if (it.ok && active && ip == consoleIP) stateFlow.update { s -> if (s == LinkState.Connected) s else LinkState.Connecting } }
     }.await()
 
     suspend fun canStartLoader(): Boolean = consoleIP.isNotEmpty() && ensureLocalNetwork() && PayloadManager.canStartLoader(consoleIP)
