@@ -88,11 +88,25 @@ Videos change often, so here are YouTube searches that show the newest tutorials
 2. Open the app, tap **Scan** and drag it into *Connect Here*, then pick your PS5.
 3. Open any tool the same way.
 
+### The ELF loader must listen on the network (read this if the app says "ELF loader not running")
+
+Every payload the app sends goes to **TCP port 9021 on the PS5**, so a loader must accept connections there *from other devices*, not only from the console itself.
+
+- The standard **elfldr** (ps5-payload-dev) listens on 9021 for the whole network. This is what the app needs. It is also in the Payload Manager repository.
+- **OnionHEN** and **Payload Manager** run their own loaders bound to `127.0.0.1` only. They work on the console but refuse the phone. OnionHEN itself requires an external elfldr on 9021.
+- The **etaHEN experimental build for 11.60** has no 9021 loader and puts FTP on 1337. Not supported.
+
+Recommended order after the exploit, in Payload Manager: kstuff-ng, onionHEN, **elfldr**, then ftpsrv (FTP on 2121) and ps5upload (fan API on 9180). If elfldr is missing, the Android app shows **Start ELF loader** on the Scan screen when the PS5 answers and Payload Manager is running on 8084; it installs and starts elfldr for you. After a reboot of the console, the loaders must be started again.
+
 **Fan Control** talks to PS5 Upload, so send *PS5 Upload* from Essential Packages first, then on the PS5 open PS5 Upload → Settings and turn on **Allow other devices on the network**. Backups are saved over FTP, so start the FTP server too.
 
 ## Bundled packages
 
 Payload Manager, kstuff 1.15, FTP Server, ShadowMount+, PS5 Upload, BFpilot, Remote Service, Ghosttooth, GTA 6 Mods Loader, AirPlay, LiveShell and the YouTube mod (ytps5). They live in `PS5Controller/extras/` and belong to their respective authors.
+
+## Android
+
+An Android port lives in `android/` (Kotlin, Jetpack Compose, Android 10 or newer). See `android/PLAN.md` for the state of each step and the build command. Debug APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Build
 
