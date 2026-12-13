@@ -112,7 +112,7 @@ fun MainMenuScreen(link: Link, onOpen: (MenuTile) -> Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
                         fun canvas(o: Offset) = o / density
-                        val tile = slots.lastOrNull { (_, home) -> (canvas(down.position) - ringPos(home)).getDistance() < 45f } ?: return@awaitEachGesture
+                        val tile = slots.lastOrNull { (_, home) -> (canvas(down.position) - ringPos(home + turn.value)).getDistance() < 45f } ?: return@awaitEachGesture
                         val home = tile.second
                         dragged = tile.first
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -129,7 +129,7 @@ fun MainMenuScreen(link: Link, onOpen: (MenuTile) -> Unit) {
                         down.consume()
                         while (true) {
                             val change = awaitPointerEvent().changes.first()
-                            if (!change.pressed) break
+                            if (!change.pressed) { if (change.isConsumed) armed = false; break }   // cancelled by the system: spring back only
                             val now = angleOf(canvas(change.position))
                             if (now == null) fingerAngle = null
                             else {

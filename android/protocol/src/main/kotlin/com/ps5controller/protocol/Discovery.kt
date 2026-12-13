@@ -53,7 +53,7 @@ object PlayStationDiscovery {
 
     suspend fun search(hosts: List<String>, waitSeconds: Double, port: Int = 9302): Map<String, Reply> =
         withContext(Dispatchers.IO) {
-            DatagramSocket().use { socket ->
+            runCatching { DatagramSocket() }.getOrElse { return@withContext emptyMap() }.use { socket ->
                 socket.soTimeout = 200
                 fun sendAll() {
                     for (host in hosts) runCatching {
@@ -71,7 +71,7 @@ object PlayStationDiscovery {
                     ensureActive()
                     if (!resent && elapsed() > 0.6) { sendAll(); resent = true }   // UDP can drop packets, so ask twice
                     val packet = DatagramPacket(buffer, buffer.size)
-                    try { socket.receive(packet) } catch (e: java.net.SocketTimeoutException) { continue }
+                    try { socket.receive(packet) } catch (e: java.net.SocketTimeoutException) { continue } catch (e: java.io.IOException) { break }
                     val ip = packet.address.hostAddress
                     if (ip in wanted) parse(String(packet.data, 0, packet.length, Charsets.UTF_8))?.let { replies[ip] = it }
                 }

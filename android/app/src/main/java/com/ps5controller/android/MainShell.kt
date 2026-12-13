@@ -2,6 +2,7 @@ package com.ps5controller.android
 
 import android.os.Build
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -42,6 +43,7 @@ fun MainShell() {
         }
     }
     var screen by remember { mutableStateOf(MainScreen.Menu) }
+    BackHandler(screen != MainScreen.Menu) { screen = MainScreen.Menu }
     val haptic = LocalHapticFeedback.current
 
     Box(Modifier.fillMaxSize()) {
