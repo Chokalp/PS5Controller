@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ps5controller.protocol.DetectedDevice
 import com.ps5controller.protocol.LinkState
+import com.ps5controller.protocol.normalizedIP
 import com.ps5controller.protocol.statusText
 import com.ps5controller.protocol.typedIPIsValid
 import kotlinx.coroutines.launch
@@ -66,7 +67,7 @@ fun ScanScreen(link: Link, onClose: () -> Unit) {
     LaunchedEffect(link.consoleIP, link.state) {
         canStart = link.state != LinkState.LoaderOnly && link.state != LinkState.Connected && link.canStartLoader()
     }
-    val typedIP = ipField.trim()
+    val typedIP = normalizedIP(ipField.trim())
     val valid = typedIPIsValid(typedIP)
 
     fun ping() {

@@ -54,6 +54,11 @@ class Link(
     var scanError by mutableStateOf<String?>(null)
         private set
 
+    @Volatile private var active = false   // between ON_START and ON_STOP
+    private val listenLock = Any()         // keeps stop() and a newer select() out from between the check and the bind
+
+    private fun listen(ip: String) = synchronized(listenLock) { if (active && ip == consoleIP) pad.listen(ip) }
+
     init {
         scope.launch { stateFlow.collect { state = it } }
         scope.launch { pad.consoleName.collect { consoleName = it } }
@@ -66,17 +71,17 @@ class Link(
         consoleIP = ip
         scope.launch {
             if (!ensureLocalNetwork()) return@launch
-            withContext(Dispatchers.IO) { pad.listen(ip) }
+            withContext(Dispatchers.IO) { listen(ip) }
             val result = checkLoader(ip)
-            if (ip == consoleIP) stateFlow.update { if (it == LinkState.Connected) it else result }
+            if (active && ip == consoleIP) stateFlow.update { if (it == LinkState.Connected) it else result }
         }
     }
 
     /** The app is visible again (ON_START): listen again if a PS5 was chosen. */
-    fun start() { if (consoleIP.isNotEmpty()) select(consoleIP) }
+    fun start() { active = true; if (consoleIP.isNotEmpty()) select(consoleIP) }
 
     /** The app left the foreground (ON_STOP): removes the virtual controller on the PS5. */
-    fun stop() = pad.stop()
+    fun stop() = synchronized(listenLock) { active = false; pad.stop() }
 
     fun setHeld(button: String, down: Boolean) = pad.setHeld(button, down)
     fun setStick(left: Boolean, x: Double, y: Double) = pad.setStick(left, x, y)
@@ -105,18 +110,18 @@ class Link(
     suspend fun uploadELF(data: ByteArray): RunResult = scope.async {
         if (!ensureLocalNetwork()) return@async RunResult(false, "Local network access was denied.")
         val ip = consoleIP
-        if (ip.isNotEmpty()) withContext(Dispatchers.IO) { pad.listen(ip) }   // as the Swift: listener first
-        protocolUpload(data, ip).also { if (it.ok && ip == consoleIP) stateFlow.update { s -> if (s == LinkState.Connected) s else LinkState.Connecting } }
+        if (ip.isNotEmpty()) withContext(Dispatchers.IO) { listen(ip) }   // as the Swift: listener first
+        protocolUpload(data, ip).also { if (it.ok && active && ip == consoleIP) stateFlow.update { s -> if (s == LinkState.Connected) s else LinkState.Connecting } }
     }.await()
 
     suspend fun canStartLoader(): Boolean = consoleIP.isNotEmpty() && ensureLocalNetwork() && PayloadManager.canStartLoader(consoleIP)
 
     private var loaderStart: Deferred<RunResult>? = null   // a second tap joins the running start
+    private var loaderStartIP = ""                         // ...if it is for the same PS5
 
     /** Starts elfldr through the Payload Manager, then waits up to 5 s for 9021 to open. */
-    suspend fun startLoader(): RunResult = (loaderStart?.takeIf { it.isActive } ?: scope.async {
+    suspend fun startLoader(): RunResult = (loaderStart?.takeIf { it.isActive && loaderStartIP == consoleIP } ?: consoleIP.let { ip -> scope.async {
         if (!ensureLocalNetwork()) return@async RunResult(false, "Local network access was denied.")
-        val ip = consoleIP
         if (probe(ip, LOADER_PORT, 1.0) == PortState.OPEN) {   // already up: never start a second loader
             if (ip == consoleIP) stateFlow.update { if (it == LinkState.Connected) it else LinkState.LoaderOnly }
             return@async RunResult(true, null)
@@ -131,7 +136,7 @@ class Link(
             delay(500)
         }
         RunResult(false, "elfldr started, but port 9021 did not open.")
-    }.also { loaderStart = it }).await()
+    }.also { loaderStart = it; loaderStartIP = ip } }).await()
 
     suspend fun ping(ip: String): DetectedDevice =
         if (ensureLocalNetwork()) protocolPing(ip) else DetectedDevice(ip)

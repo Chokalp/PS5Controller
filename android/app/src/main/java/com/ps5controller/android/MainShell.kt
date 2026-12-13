@@ -52,6 +52,7 @@ fun MainShell() {
         }
     }
     val loader = remember { Autoloader(File(context.filesDir, "Autoload"), scope) }   // lives here so a run survives leaving the screen
+    val adding = remember { mutableStateOf(false) }   // picked files still being read
     // Leaving the foreground removes the virtual controller on the PS5; coming back listens again.
     // Rotation does not stop the activity (configChanges), so it never disconnects.
     val lifecycle = (context as ComponentActivity).lifecycle
@@ -71,8 +72,9 @@ fun MainShell() {
         view.keepScreenOn = running   // don't let the phone sleep mid-run
         onDispose { view.keepScreenOn = false }
     }
-    LaunchedEffect(running) {
-        if (running) return@LaunchedEffect
+    val runsEnded by loader.runsEnded.collectAsState()
+    LaunchedEffect(runsEnded) {
+        if (runsEnded == 0) return@LaunchedEffect
         if (Autoloader.Step.Failed in loader.steps.value.values) haptic.performHapticFeedback(HapticFeedbackType.Reject)
         else if (loader.message.value?.startsWith("Done.") == true) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
     }
@@ -97,7 +99,7 @@ fun MainShell() {
                 }
                 MainScreen.Scan -> ScanScreen(link) { screen = MainScreen.Menu }
                 MainScreen.Uploader -> ELFUploaderScreen(link) { screen = MainScreen.Menu }
-                MainScreen.Autoloader -> AutoloaderScreen(link, loader) { screen = MainScreen.Menu }
+                MainScreen.Autoloader -> AutoloaderScreen(link, loader, scope, adding) { screen = MainScreen.Menu }
                 MainScreen.Essentials -> EssentialsScreen(link) { screen = MainScreen.Menu }
                 MainScreen.Controller -> ControllerScreen(link) { screen = MainScreen.Menu }
             }

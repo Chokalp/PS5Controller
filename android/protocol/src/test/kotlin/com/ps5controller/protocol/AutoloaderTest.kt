@@ -30,7 +30,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  *   AutoloadItem(id: UUID, kind: Kind, name: String, seconds: Int), Kind { FILE, PAUSE }, storedFileName
  *   Autoloader(folder: File, scope: CoroutineScope) with StateFlows items, steps, isRunning, message;
  *   add(List<Pair<String, () -> InputStream>>), move(Set<Int>, Int), remove(Set<Int>), addPause(atStart),
- *   setSeconds(seconds, id), fileCount, report(text), run(send), stop().
+ *   setSeconds(seconds, id), fileCount, run(send), stop().
  */
 class AutoloaderTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -177,6 +177,13 @@ class AutoloaderTest {
     }
 
     // Nothing to send: run does nothing.
+    @Test(timeout = 15_000) fun runsEndedCountsARunThatFailsAtOnce() {
+        val q = queue()
+        q.addBytes("notes.txt" to "not an elf".toByteArray())
+        q.runAndWait(1)
+        waitFor(what = "runsEnded") { q.runsEnded.value == 1 }
+    }
+
     @Test fun runWithOnlyPausesDoesNothing() {
         val q = queue()
         q.addPause(atStart = true)

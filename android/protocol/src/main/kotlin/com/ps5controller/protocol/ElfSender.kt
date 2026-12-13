@@ -23,10 +23,7 @@ object ElfSender {
     // The drain outlives the caller, so it runs here and not in the caller's scope.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** True once the whole payload has been handed over. */
-    suspend fun send(data: ByteArray, host: String, port: Int): Boolean = deliver(data, host, port, AtomicReference(""))
-
-    /** As [send]; [reply] gets the start of what the PS5 had answered by then. */
+    /** True once the whole payload has been handed over; [reply] gets the start of what the PS5 had answered by then. */
     suspend fun deliver(data: ByteArray, host: String, port: Int, reply: AtomicReference<String>): Boolean {
         val result = CompletableDeferred<Boolean>()
         scope.launch { transfer(data, host, port, reply, result) }

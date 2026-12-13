@@ -37,6 +37,12 @@ class ConsoleLinkTest {
             assertFalse(bad, typedIPIsValid(bad))
     }
 
+    @Test fun normalizedIPDropsLeadingZeros() {
+        assertEquals("192.168.1.50", normalizedIP("192.168.001.050"))
+        assertEquals("10.0.0.1", normalizedIP("10.000.0.001"))
+        assertEquals("ps5.local", normalizedIP("ps5.local"))
+    }
+
     @Test(timeout = 10_000) fun probeOpenThenRefused() = runBlocking<Unit> {
         val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         val port = server.localPort

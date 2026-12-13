@@ -28,6 +28,10 @@ fun typedIPIsValid(typedIP: String): Boolean {
     return parts.size == 4 && parts.all { p -> p.isNotEmpty() && p.all { it in '0'..'9' } && p.toIntOrNull()?.let { it <= 255 } == true }
 }
 
+/** A valid typed IP without leading zeros, as the PS5's connection reports it. */
+fun normalizedIP(typedIP: String): String =
+    if (typedIPIsValid(typedIP)) typedIP.split('.').joinToString(".") { it.toInt().toString() } else typedIP
+
 private fun ipKey(ip: String) = ip.split('.').map { it.toIntOrNull() ?: 0 }
 
 fun foundDevices(consoles: Map<String, PlayStationDiscovery.Reply>, loaders: Set<String>): List<DetectedDevice> =

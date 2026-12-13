@@ -12,6 +12,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 /**
@@ -71,7 +72,7 @@ class ElfSenderTest {
     @Test(timeout = 10_000) fun sendRefusedIsFalseQuickly() = runBlocking<Unit> {
         val closedPort = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { it.localPort }
         val start = System.nanoTime()
-        assertFalse(ElfSender.send(elf(), host = "127.0.0.1", port = closedPort))
+        assertFalse(ElfSender.deliver(elf(), host = "127.0.0.1", port = closedPort, reply = AtomicReference("")))
         assertTrue("took ${ms(start)} ms", ms(start) < 2000)
     }
 
@@ -79,7 +80,7 @@ class ElfSenderTest {
     @Test(timeout = 10_000) fun sendTrueAsSoonAsLoaderCloses() = runBlocking<Unit> {
         FakeLoader { s -> received.complete(s.readToEnd()); s.getOutputStream().write("done\n".toByteArray()); s.close() }.use { loader ->
             val start = System.nanoTime()
-            assertTrue(ElfSender.send(elf(), host = "127.0.0.1", port = loader.port))
+            assertTrue(ElfSender.deliver(elf(), host = "127.0.0.1", port = loader.port, reply = AtomicReference("")))
             assertTrue("took ${ms(start)} ms", ms(start) < 1500)
         }
     }
@@ -91,7 +92,7 @@ class ElfSenderTest {
         val open = CompletableFuture<Socket>()
         FakeLoader { s -> received.complete(s.readToEnd()); open.complete(s) }.use { loader ->
             val start = System.nanoTime()
-            assertTrue(ElfSender.send(elf(), host = "127.0.0.1", port = loader.port))
+            assertTrue(ElfSender.deliver(elf(), host = "127.0.0.1", port = loader.port, reply = AtomicReference("")))
             assertTrue("took ${ms(start)} ms", ms(start) in 1500..5000)
 
             val socket = open.get(1, TimeUnit.SECONDS)
@@ -113,7 +114,7 @@ class ElfSenderTest {
     // The loader dies mid-transfer (reset): false, not "sent".
     @Test(timeout = 15_000) fun sendResetMidTransferIsFalse() = runBlocking<Unit> {
         FakeLoader { s -> s.setSoLinger(true, 0); s.close() }.use { loader ->
-            assertFalse(ElfSender.send(elf(16_000_000), host = "127.0.0.1", port = loader.port))
+            assertFalse(ElfSender.deliver(elf(16_000_000), host = "127.0.0.1", port = loader.port, reply = AtomicReference("")))
         }
     }
 }

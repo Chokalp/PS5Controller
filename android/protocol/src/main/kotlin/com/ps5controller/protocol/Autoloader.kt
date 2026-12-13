@@ -59,6 +59,8 @@ class Autoloader(private val folder: File, private val scope: CoroutineScope) {
     val steps: StateFlow<Map<UUID, Step>> = _steps
     val isRunning: StateFlow<Boolean> = _isRunning
     val message: StateFlow<String?> = _message
+    private val _runsEnded = MutableStateFlow(0)
+    val runsEnded: StateFlow<Int> = _runsEnded   // counts finished runs; isRunning can flip back unseen
     private var runJob: Job? = null
 
     val fileCount get() = _items.value.count { it.kind == AutoloadItem.Kind.FILE }
@@ -115,8 +117,6 @@ class Autoloader(private val folder: File, private val scope: CoroutineScope) {
         save()
     }
 
-    fun report(text: String) { _message.value = text }
-
     /** Sends every file in order. Stops at the first one that fails. */
     fun run(send: suspend (ByteArray) -> RunResult) {
         if (_isRunning.value || fileCount == 0) return
@@ -166,7 +166,7 @@ class Autoloader(private val folder: File, private val scope: CoroutineScope) {
                 _message.value = "Stopped."
                 throw e
             }
-        }.also { job -> job.invokeOnCompletion { _isRunning.value = false } }
+        }.also { job -> job.invokeOnCompletion { _isRunning.value = false; _runsEnded.value++ } }
     }
 
     /** Cancels the run. A file that's already being sent will finish. */

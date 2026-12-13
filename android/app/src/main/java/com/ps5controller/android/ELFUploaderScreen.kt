@@ -42,9 +42,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-fun Context.displayName(uri: Uri): String? = contentResolver.query(uri, null, null, null, null)?.use { c ->
-    if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
-}
+fun Context.displayName(uri: Uri): String? = runCatching {   // another app's provider can throw
+    contentResolver.query(uri, null, null, null, null)?.use { c ->
+        if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
+    }
+}.getOrNull()
 
 /** Title bar with the "Done" button, as the navigation bar of the Swift sheets. */
 @Composable
@@ -89,7 +91,7 @@ fun ELFUploaderScreen(link: Link, onClose: () -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             picked = uri
-            pickedName = context.displayName(uri)
+            pickedName = context.displayName(uri) ?: uri.lastPathSegment
         }
     }
 

@@ -25,13 +25,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.ps5controller.protocol.AutoloadItem
 import com.ps5controller.protocol.Autoloader
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -68,15 +69,20 @@ import java.util.UUID
 
 /** Build a list of ELF files, drag them into order, and send them all one after another. */
 @Composable
-fun AutoloaderScreen(link: Link, loader: Autoloader, onClose: () -> Unit) {
+fun AutoloaderScreen(
+    link: Link,
+    loader: Autoloader,
+    scope: CoroutineScope,                // the app's, so Done does not drop files still being read
+    addingState: MutableState<Boolean>,   // no run or second pick while files are being read
+    onClose: () -> Unit,
+) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val items by loader.items.collectAsState()
     val steps by loader.steps.collectAsState()
     val running by loader.isRunning.collectAsState()
     val message by loader.message.collectAsState()
-    var adding by remember { mutableStateOf(false) }   // no run or second pick while files are being read
+    var adding by addingState
     var confirming by remember { mutableStateOf<UUID?>(null) }
     var dragged by remember { mutableStateOf<UUID?>(null) }
     var dragY by remember { mutableFloatStateOf(0f) }
@@ -207,10 +213,12 @@ private fun SecondsField(seconds: Int, enabled: Boolean, onChange: (Int) -> Unit
     var field by remember { mutableStateOf(TextFieldValue()) }
     var focused by remember { mutableStateOf(false) }
     // Tapping selects the whole number, so typing replaces it.
-    LaunchedEffect(focused) { if (focused) field = field.copy(selection = TextRange(0, seconds.toString().length)) }
+    LaunchedEffect(focused) { if (focused) field = TextFieldValue(seconds.toString(), TextRange(0, seconds.toString().length)) }
+    // While editing, show what was typed: it may be empty, saved as 0.
+    val typed = focused && (field.text.toIntOrNull() ?: 0) == seconds
     BasicTextField(
-        value = field.copy(text = seconds.toString()),
-        onValueChange = { field = it; onChange(it.text.filter(Char::isDigit).toIntOrNull() ?: 0) },
+        value = if (typed) field else field.copy(text = seconds.toString()),
+        onValueChange = { field = it.copy(text = it.text.filter(Char::isDigit).take(9)); onChange(field.text.toIntOrNull() ?: 0) },
         enabled = enabled,
         singleLine = true,
         textStyle = TextStyle(Color.White, 16.sp, FontWeight.Bold, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center),
