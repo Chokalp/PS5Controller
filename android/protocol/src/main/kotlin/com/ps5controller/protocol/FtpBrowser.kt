@@ -136,16 +136,21 @@ class FtpBrowser(
     /** Sends ftp-server.elf with [send] (to the PS5's ELF loader), then waits for the FTP port to open. */
     suspend fun startServer(send: suspend (String) -> RunResult) {
         val target = _host.value
+        val mine = generation   // a newer [connect] owns the state from then on
         _notice.value = null
         _phase.value = Phase.Starting
-        if (!send(target).ok) {
+        val sent = send(target).ok
+        if (mine != generation) return
+        if (!sent) {
             _phase.value = Phase.NotRunning
             _notice.value = "Couldn't send it. Start the ELF loader on the PS5 first (port 9021)."
             return
         }
         repeat(10) {
             delay(1_000)
-            if (probe(target, port, 1.0) == PortState.OPEN) {
+            val state = probe(target, port, 1.0)
+            if (mine != generation) return
+            if (state == PortState.OPEN) {
                 load("/")
                 return
             }

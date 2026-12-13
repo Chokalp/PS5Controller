@@ -1,5 +1,6 @@
 package com.ps5controller.protocol
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -360,5 +361,25 @@ class FtpBrowserTest {
                 browser.connect(selectedIP = "127.0.0.1")
             }
         }
+    }
+
+    // Audit of fix 4: startServer waits on the ELF loader and then on the port. If the user connects
+    // again meanwhile (Settings, or Done and back), its late result must not replace the new state.
+    @Test(timeout = 20_000) fun startServerResultIsDroppedAfterANewConnect() = runBlocking<Unit> {
+        ftp.folder("/fast")
+        val browser = FtpBrowser(scope, cache)
+        browser.saveSettings(host = "", port = ftp.port, username = "anonymous", password = "")
+        val loaderAnswers = CompletableDeferred<Unit>()
+        val old = launch { browser.startServer { loaderAnswers.await(); RunResult(false, "refused") } }
+        delay(100)
+        assertEquals(FtpBrowser.Phase.Starting, browser.phase.value)
+
+        browser.connect(selectedIP = "127.0.0.1")
+        assertEquals(FtpBrowser.Phase.Ready, browser.phase.value)
+        loaderAnswers.complete(Unit)
+        old.join()
+        assertEquals(FtpBrowser.Phase.Ready, browser.phase.value)
+        assertEquals(listOf("fast"), browser.entries.value.map { it.name })
+        assertNull(browser.notice.value)
     }
 }
