@@ -35,7 +35,7 @@ import java.net.Inet4Address
 class Link(
     private val scope: CoroutineScope,
     private val wifiIP: () -> String?,
-    private val ensureLocalNetwork: suspend () -> Boolean,
+    val ensureLocalNetwork: suspend () -> Boolean,
 ) {
     var consoleIP by mutableStateOf("")          // not remembered after the app quits
         private set
@@ -111,12 +111,13 @@ class Link(
     }
 
     /** Runs in the link scope, so leaving the screen does not cut the connection. */
-    suspend fun uploadELF(data: ByteArray): RunResult = scope.async {
+    suspend fun uploadELF(data: ByteArray, to: String? = null): RunResult = scope.async {
         if (!ensureLocalNetwork()) return@async RunResult(false, "Local network access was denied.")
         val ip = consoleIP
         if (ip.isNotEmpty()) withContext(Dispatchers.IO) { listen(ip) }   // as the Swift: listener first
         val key = withContext(Dispatchers.Default) { payloadKey(data) }
-        protocolUpload(data, ip).also { if (ip == consoleIP) sentPayloads = if (it.ok) sentPayloads + key else sentPayloads - key }.also { if (it.ok && active && ip == consoleIP) stateFlow.update { s -> if (s == LinkState.Connected) s else LinkState.Connecting } }
+        val host = to ?: ip   // the FTP screen can point at another address
+        protocolUpload(data, host).also { if (host == consoleIP) sentPayloads = if (it.ok) sentPayloads + key else sentPayloads - key }.also { if (it.ok && active && host == consoleIP) stateFlow.update { s -> if (s == LinkState.Connected) s else LinkState.Connecting } }
     }.await()
 
     suspend fun canStartLoader(): Boolean = consoleIP.isNotEmpty() && ensureLocalNetwork() && PayloadManager.canStartLoader(consoleIP)

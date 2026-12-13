@@ -34,7 +34,7 @@ import com.ps5controller.protocol.Autoloader
 import kotlinx.coroutines.CompletableDeferred
 import java.io.File
 
-enum class MainScreen { Menu, Scan, Uploader, Autoloader, Essentials, Controller }
+enum class MainScreen { Menu, Scan, Uploader, Autoloader, Essentials, Controller, Ftp }
 
 /** The app's root: background plus whichever screen is showing. */
 @Composable
@@ -52,6 +52,7 @@ fun MainShell() {
         }
     }
     val loader = remember { Autoloader(File(context.filesDir, "Autoload"), scope) }   // lives here so a run survives leaving the screen
+    val ftp = remember { ftpBrowser(context, scope) }   // lives here so settings and the open folder are kept
     val adding = remember { mutableStateOf(false) }   // picked files still being read
     // Leaving the foreground removes the virtual controller on the PS5; coming back listens again.
     // Rotation does not stop the activity (configChanges), so it never disconnects.
@@ -94,6 +95,7 @@ fun MainShell() {
                         MenuTile.Autoloader -> screen = MainScreen.Autoloader
                         MenuTile.Essentials -> screen = MainScreen.Essentials
                         MenuTile.Remote -> screen = MainScreen.Controller
+                        MenuTile.Ftp -> screen = MainScreen.Ftp
                         else -> {}
                     }
                 }
@@ -102,6 +104,7 @@ fun MainShell() {
                 MainScreen.Autoloader -> AutoloaderScreen(link, loader, scope, adding) { screen = MainScreen.Menu }
                 MainScreen.Essentials -> EssentialsScreen(link) { screen = MainScreen.Menu }
                 MainScreen.Controller -> ControllerScreen(link) { screen = MainScreen.Menu }
+                MainScreen.Ftp -> FtpScreen(link, ftp, scope) { screen = MainScreen.Menu }
             }
         }
     }
