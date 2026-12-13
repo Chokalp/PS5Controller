@@ -143,16 +143,22 @@ class PadLink(private val state: MutableStateFlow<LinkState>, private val port: 
         }
     }
 
-    /** Forgets the connection and its input; the returned task says goodbye (if asked) and closes it, on io. */
+    /**
+     * Forgets the connection and its input; the returned task says goodbye (if asked), on io.
+     * The close never waits for io: a PS5 that stopped reading leaves io stuck in write until the socket closes.
+     */
     private fun detach(sayGoodbye: Boolean): Runnable {   // under lock
         ticker?.cancel(false); ticker = null
         val c = conn; conn = null
         buttons = 0; pressedAt.clear(); sticks.fill(128)
         seq++
         val goodbye = if (sayGoodbye) Ghostpad.frame(0, seq, connected = false) else null
+        fun close() = try { c?.close() } catch (_: IOException) { }
+        // The goodbye gets 200 ms before the socket is closed under it.
+        if (goodbye == null) close() else Thread { Thread.sleep(200); close() }.apply { isDaemon = true }.start()
         return Runnable {
             try { if (c != null && goodbye != null) c.getOutputStream().apply { write(goodbye); flush() } } catch (_: IOException) { }
-            try { c?.close() } catch (_: IOException) { }
+            close()
         }
     }
 
