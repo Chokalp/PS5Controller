@@ -46,12 +46,10 @@ fun EssentialsScreen(link: Link, onClose: () -> Unit) {
     val outcomes = remember { mutableStateMapOf<String, Boolean>() }
     var error by remember { mutableStateOf<String?>(null) }
     var canStart by remember { mutableStateOf(false) }
-    var starting by remember { mutableStateOf(false) }
-    var startError by remember { mutableStateOf<String?>(null) }
 
     fun send(p: Package) {
         if (sending != null) return
-        sending = p.file; outcomes.remove(p.file); error = null; canStart = false; startError = null
+        sending = p.file; outcomes.remove(p.file); error = null; canStart = false
         scope.launch {
             val data = withContext(Dispatchers.IO) { context.assets.open("${p.file}.elf").use { it.readBytes() } }
             val result = link.uploadELF(data)
@@ -87,10 +85,7 @@ fun EssentialsScreen(link: Link, onClose: () -> Unit) {
                 if (link.consoleIP.isEmpty()) Text("No PS5 selected. Use Scan Network first.", color = Orange, modifier = Modifier.padding(vertical = 12.dp))
                 else Text("Sends to ${link.consoleIP}", color = Color.White, modifier = Modifier.padding(vertical = 12.dp))
                 error?.let { Text(it, color = Red, fontSize = 13.sp, modifier = Modifier.padding(bottom = 12.dp)) }
-                if (canStart) StartLoaderRow(starting, startError) {
-                    starting = true; startError = null
-                    scope.launch { val r = link.startLoader(); startError = r.error; if (r.ok) { canStart = false; error = null }; starting = false }
-                }
+                if (canStart) StartLoaderRow(link) { canStart = false; error = null }
             }
             Header("Highly recommended")
             Card { Package.essential.forEach { row(it) } }

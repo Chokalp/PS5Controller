@@ -51,9 +51,15 @@ fun ScreenBar(title: String, onClose: () -> Unit) =
 
 /** "Start ELF loader" (PLAN.md fix 8), shown only when the Payload Manager can start it. */
 @Composable
-fun StartLoaderRow(starting: Boolean, error: String?, onStart: () -> Unit) {
+fun StartLoaderRow(link: Link, onStarted: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var starting by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = !starting, onClick = onStart).padding(vertical = 14.dp),
+        Modifier.fillMaxWidth().clickable(enabled = !starting) {
+            starting = true; error = null
+            scope.launch { val r = link.startLoader(); error = r.error; starting = false; if (r.ok) onStarted() }
+        }.padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(if (starting) "Starting ELF loader…" else "Start ELF loader", color = if (starting) Secondary else HackCyan, modifier = Modifier.weight(1f))
@@ -74,8 +80,6 @@ fun ELFUploaderScreen(link: Link, onClose: () -> Unit) {
     var failed by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var canStart by remember { mutableStateOf(false) }
-    var starting by remember { mutableStateOf(false) }
-    var startError by remember { mutableStateOf<String?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -87,7 +91,7 @@ fun ELFUploaderScreen(link: Link, onClose: () -> Unit) {
     }
 
     fun send(read: suspend () -> ByteArray?, success: String) {
-        sending = true; canStart = false; startError = null
+        sending = true; canStart = false
         scope.launch {
             val data = read()
             val result = if (data == null) com.ps5controller.protocol.RunResult(false, "Couldn't read that file.") else link.uploadELF(data)
@@ -135,10 +139,7 @@ fun ELFUploaderScreen(link: Link, onClose: () -> Unit) {
                     if (sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 }
                 message?.let { Text(it, color = if (failed) Red else Secondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 12.dp)) }
-                if (failed && canStart) StartLoaderRow(starting, startError) {
-                    starting = true; startError = null
-                    scope.launch { val r = link.startLoader(); startError = r.error; if (r.ok) { canStart = false; failed = false; message = "ELF loader started. Send again." }; starting = false }
-                }
+                if (failed && canStart) StartLoaderRow(link) { canStart = false; failed = false; message = "ELF loader started. Send again." }
             }
             Footer("Loading ps5-client.elf lets the PS5 Remote screen control the console.")
             Spacer(Modifier.size(24.dp))

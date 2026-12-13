@@ -62,8 +62,6 @@ fun ScanScreen(link: Link, onClose: () -> Unit) {
     var pingResult by remember { mutableStateOf<DetectedDevice?>(null) }
     var pending by remember { mutableStateOf<DetectedDevice?>(null) }   // waiting for "Connect?" to be answered
     var canStart by remember { mutableStateOf(false) }
-    var starting by remember { mutableStateOf(false) }
-    var startError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(link.consoleIP, link.state) {
         canStart = link.state != LinkState.LoaderOnly && link.state != LinkState.Connected && link.canStartLoader()
     }
@@ -101,10 +99,7 @@ fun ScanScreen(link: Link, onClose: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(Color.Black.copy(0.35f)).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Scan Network", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClose) { Text("Done", color = HackCyan, fontWeight = FontWeight.Bold) }
-        }
+        ScreenBar("Scan Network", onClose)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Header("Auto detect")
             Card {
@@ -165,10 +160,7 @@ fun ScanScreen(link: Link, onClose: () -> Unit) {
                         Text(link.consoleIP, color = Color.White, modifier = Modifier.weight(1f))
                         Text(statusText(link.state, link.consoleIP), color = Secondary)
                     }
-                    if (canStart) StartLoaderRow(starting, startError) {
-                        starting = true; startError = null
-                        scope.launch { startError = link.startLoader().error; starting = false }
-                    }
+                    if (canStart) StartLoaderRow(link) {}   // canStart follows link.state
                 }
             }
             Spacer(Modifier.size(24.dp))

@@ -20,6 +20,7 @@ import com.ps5controller.protocol.checkLoader
 import com.ps5controller.protocol.ping as protocolPing
 import com.ps5controller.protocol.scan as protocolScan
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -110,8 +111,10 @@ class Link(
 
     suspend fun canStartLoader(): Boolean = consoleIP.isNotEmpty() && ensureLocalNetwork() && PayloadManager.canStartLoader(consoleIP)
 
+    private var loaderStart: Deferred<RunResult>? = null   // a second tap joins the running start
+
     /** Starts elfldr through the Payload Manager, then waits up to 5 s for 9021 to open. */
-    suspend fun startLoader(): RunResult = scope.async {
+    suspend fun startLoader(): RunResult = (loaderStart?.takeIf { it.isActive } ?: scope.async {
         if (!ensureLocalNetwork()) return@async RunResult(false, "Local network access was denied.")
         val ip = consoleIP
         if (probe(ip, LOADER_PORT, 1.0) == PortState.OPEN) {   // already up: never start a second loader
@@ -128,7 +131,7 @@ class Link(
             delay(500)
         }
         RunResult(false, "elfldr started, but port 9021 did not open.")
-    }.await()
+    }.also { loaderStart = it }).await()
 
     suspend fun ping(ip: String): DetectedDevice =
         if (ensureLocalNetwork()) protocolPing(ip) else DetectedDevice(ip)
