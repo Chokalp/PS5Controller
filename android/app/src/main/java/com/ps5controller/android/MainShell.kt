@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,11 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.ps5controller.protocol.Autoloader
 import kotlinx.coroutines.CompletableDeferred
+import java.io.File
 
-enum class MainScreen { Menu, Scan, Uploader, Essentials, Controller }
+enum class MainScreen { Menu, Scan, Uploader, Autoloader, Essentials, Controller }
 
 /** The app's root: background plus whichever screen is showing. */
 @Composable
@@ -46,12 +51,13 @@ fun MainShell() {
             else (asking ?: CompletableDeferred<Boolean>().also { asking = it; launcher.launch(LOCAL_NETWORK_PERMISSION) }).await()   // one dialog for all callers
         }
     }
+    val loader = remember { Autoloader(File(context.filesDir, "Autoload"), scope) }   // lives here so a run survives leaving the screen
     // Leaving the foreground removes the virtual controller on the PS5; coming back listens again.
     // Rotation does not stop the activity (configChanges), so it never disconnects.
     val lifecycle = (context as ComponentActivity).lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) link.stop() else if (event == Lifecycle.Event.ON_START) link.start()
+            if (event == Lifecycle.Event.ON_STOP) { loader.stop(); link.stop() } else if (event == Lifecycle.Event.ON_START) link.start()
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -59,6 +65,17 @@ fun MainShell() {
     var screen by remember { mutableStateOf(MainScreen.Menu) }
     BackHandler(screen != MainScreen.Menu) { screen = MainScreen.Menu }
     val haptic = LocalHapticFeedback.current
+    val running by loader.isRunning.collectAsState()
+    val view = LocalView.current
+    DisposableEffect(running) {
+        view.keepScreenOn = running   // don't let the phone sleep mid-run
+        onDispose { view.keepScreenOn = false }
+    }
+    LaunchedEffect(running) {
+        if (running) return@LaunchedEffect
+        if (Autoloader.Step.Failed in loader.steps.value.values) haptic.performHapticFeedback(HapticFeedbackType.Reject)
+        else if (loader.message.value?.startsWith("Done.") == true) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+    }
 
     Box(Modifier.fillMaxSize()) {
         Background(paused = screen != MainScreen.Menu)
@@ -72,6 +89,7 @@ fun MainShell() {
                     when (tile) {   // the other tiles come in later steps
                         MenuTile.Scan -> screen = MainScreen.Scan
                         MenuTile.ElfUploader -> screen = MainScreen.Uploader
+                        MenuTile.Autoloader -> screen = MainScreen.Autoloader
                         MenuTile.Essentials -> screen = MainScreen.Essentials
                         MenuTile.Remote -> screen = MainScreen.Controller
                         else -> {}
@@ -79,6 +97,7 @@ fun MainShell() {
                 }
                 MainScreen.Scan -> ScanScreen(link) { screen = MainScreen.Menu }
                 MainScreen.Uploader -> ELFUploaderScreen(link) { screen = MainScreen.Menu }
+                MainScreen.Autoloader -> AutoloaderScreen(link, loader) { screen = MainScreen.Menu }
                 MainScreen.Essentials -> EssentialsScreen(link) { screen = MainScreen.Menu }
                 MainScreen.Controller -> ControllerScreen(link) { screen = MainScreen.Menu }
             }

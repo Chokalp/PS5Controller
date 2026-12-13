@@ -1,5 +1,6 @@
 package com.ps5controller.android
 
+import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -40,6 +41,10 @@ import com.ps5controller.protocol.statusText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+fun Context.displayName(uri: Uri): String? = contentResolver.query(uri, null, null, null, null)?.use { c ->
+    if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
+}
 
 /** Title bar with the "Done" button, as the navigation bar of the Swift sheets. */
 @Composable
@@ -84,9 +89,7 @@ fun ELFUploaderScreen(link: Link, onClose: () -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             picked = uri
-            pickedName = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
-            }
+            pickedName = context.displayName(uri)
         }
     }
 
