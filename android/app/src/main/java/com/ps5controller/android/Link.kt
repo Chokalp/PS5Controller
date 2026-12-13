@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.ps5controller.protocol.DetectedDevice
+import com.ps5controller.protocol.PadLink
 import com.ps5controller.protocol.LinkState
 import com.ps5controller.protocol.LOADER_PORT
 import com.ps5controller.protocol.PayloadManager
@@ -19,12 +20,16 @@ import com.ps5controller.protocol.checkLoader
 import com.ps5controller.protocol.ping as protocolPing
 import com.ps5controller.protocol.scan as protocolScan
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.net.Inet4Address
 
-/** Shared link state (ConsoleLink.swift, minus the 8471 listener which comes in step 3). */
+/** Shared link state (ConsoleLink.swift). The 8471 listener and the pad stream live in [PadLink]. */
 class Link(
     private val scope: CoroutineScope,
     private val wifiIP: () -> String?,
@@ -32,8 +37,13 @@ class Link(
 ) {
     var consoleIP by mutableStateOf("")          // not remembered after the app quits
         private set
-    var state by mutableStateOf<LinkState>(LinkState.Idle)
+    private val stateFlow = MutableStateFlow<LinkState>(LinkState.Idle)   // shared with PadLink, which owns Connected
+    private val pad = PadLink(stateFlow)
+    var state by mutableStateOf<LinkState>(LinkState.Idle)   // what the screens read
         private set
+    var consoleName by mutableStateOf<String?>(null)
+        private set
+    val isLinked get() = state == LinkState.Connected
     var scanProgress by mutableStateOf<Int?>(null)
         private set
     var foundDevices by mutableStateOf<List<DetectedDevice>>(emptyList())
@@ -43,18 +53,33 @@ class Link(
     var scanError by mutableStateOf<String?>(null)
         private set
 
+    init {
+        scope.launch { stateFlow.collect { state = it } }
+        scope.launch { pad.consoleName.collect { consoleName = it } }
+    }
+
+    /** Listening starts only from here and uploadELF, i.e. from a user action. */
     fun select(address: String) {
         val ip = address.trim()
         if (ip.isEmpty()) return
-        if (ip != consoleIP) {
-            consoleIP = ip
-            state = LinkState.Connecting
-        }
+        consoleIP = ip
         scope.launch {
+            if (!ensureLocalNetwork()) return@launch
+            withContext(Dispatchers.IO) { pad.listen(ip) }
             val result = checkLoader(ip)
-            if (ip == consoleIP && state != LinkState.Connected) state = result
+            if (ip == consoleIP) stateFlow.update { if (it == LinkState.Connected) it else result }
         }
     }
+
+    /** The app is visible again (ON_START): listen again if a PS5 was chosen. */
+    fun start() { if (consoleIP.isNotEmpty()) select(consoleIP) }
+
+    /** The app left the foreground (ON_STOP): removes the virtual controller on the PS5. */
+    fun stop() = pad.stop()
+
+    fun setHeld(button: String, down: Boolean) = pad.setHeld(button, down)
+    fun setStick(left: Boolean, x: Double, y: Double) = pad.setStick(left, x, y)
+    fun resetInput() = pad.resetInput()
 
     fun scan() {
         if (scanProgress != null) return
@@ -79,7 +104,8 @@ class Link(
     suspend fun uploadELF(data: ByteArray): RunResult = scope.async {
         if (!ensureLocalNetwork()) return@async RunResult(false, "Local network access was denied.")
         val ip = consoleIP
-        protocolUpload(data, ip).also { if (it.ok && ip == consoleIP && state != LinkState.Connected) state = LinkState.Connecting }
+        if (ip.isNotEmpty()) withContext(Dispatchers.IO) { pad.listen(ip) }   // as the Swift: listener first
+        protocolUpload(data, ip).also { if (it.ok && ip == consoleIP) stateFlow.update { s -> if (s == LinkState.Connected) s else LinkState.Connecting } }
     }.await()
 
     suspend fun canStartLoader(): Boolean = consoleIP.isNotEmpty() && ensureLocalNetwork() && PayloadManager.canStartLoader(consoleIP)
@@ -89,14 +115,14 @@ class Link(
         if (!ensureLocalNetwork()) return@async RunResult(false, "Local network access was denied.")
         val ip = consoleIP
         if (probe(ip, LOADER_PORT, 1.0) == PortState.OPEN) {   // already up: never start a second loader
-            if (ip == consoleIP && state != LinkState.Connected) state = LinkState.LoaderOnly
+            if (ip == consoleIP) stateFlow.update { if (it == LinkState.Connected) it else LinkState.LoaderOnly }
             return@async RunResult(true, null)
         }
         val started = PayloadManager.startLoader(ip)
         if (!started.ok) return@async started
         repeat(10) {
             if (probe(ip, LOADER_PORT, 0.5) == PortState.OPEN) {
-                if (ip == consoleIP && state != LinkState.Connected) state = LinkState.LoaderOnly
+                if (ip == consoleIP) stateFlow.update { if (it == LinkState.Connected) it else LinkState.LoaderOnly }
                 return@async started
             }
             delay(500)
