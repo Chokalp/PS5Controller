@@ -29,7 +29,7 @@ Each boot: exploit, then elfldr (9021), from Payload Manager or any loader. That
 ## Roles
 - Supervisor (main session, Fable): hands out one step at a time, reviews, commits.
 - `ps5-coder` (Sonnet): writes the code.
-- `ps5-tester` (Opus): writes the tests first, then audits.
+- `ps5-tester` (Sonnet): writes the tests first, then audits.
 
 ## Workflow for one step
 1. Tester, from the Swift files and the fixes above: writes failing tests in `protocol/src/test/` and a manual checklist for the real PS5. → verify: `./gradlew :protocol:test` compiles and the new tests fail.
