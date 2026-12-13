@@ -189,6 +189,7 @@ private fun Title(modifier: Modifier) {
             modifier = Modifier.clickable {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://x.com/mrcreator1"))) }   // no browser: do nothing, as SwiftUI Link
             }.padding(horizontal = 14.dp, vertical = 6.dp))
+        Text("Android version by Chokalp", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, letterSpacing = 1.sp)
     }
 }
 
