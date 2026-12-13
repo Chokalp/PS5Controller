@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,14 +41,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ps5controller.protocol.DetectedDevice
+import com.ps5controller.protocol.LinkState
 import com.ps5controller.protocol.statusText
 import com.ps5controller.protocol.typedIPIsValid
 import kotlinx.coroutines.launch
 
-private val Secondary = Color.White.copy(0.6f)
-private val Green = Color(0xFF30D158)
-private val Orange = Color(0xFFFF9F0A)
-private val Red = Color(0xFFFF453A)
+val Secondary = Color.White.copy(0.6f)
+val Green = Color(0xFF30D158)
+val Orange = Color(0xFFFF9F0A)
+val Red = Color(0xFFFF453A)
 
 /** Two ways to find your PS5: auto detect on the Wi-Fi, or ping an address you type. */
 @Composable
@@ -59,6 +61,12 @@ fun ScanScreen(link: Link, onClose: () -> Unit) {
     var pinging by remember { mutableStateOf(false) }
     var pingResult by remember { mutableStateOf<DetectedDevice?>(null) }
     var pending by remember { mutableStateOf<DetectedDevice?>(null) }   // waiting for "Connect?" to be answered
+    var canStart by remember { mutableStateOf(false) }
+    var starting by remember { mutableStateOf(false) }
+    var startError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(link.consoleIP, link.state) {
+        canStart = link.state != LinkState.LoaderOnly && link.state != LinkState.Connected && link.canStartLoader()
+    }
     val typedIP = ipField.trim()
     val valid = typedIPIsValid(typedIP)
 
@@ -157,6 +165,10 @@ fun ScanScreen(link: Link, onClose: () -> Unit) {
                         Text(link.consoleIP, color = Color.White, modifier = Modifier.weight(1f))
                         Text(statusText(link.state, link.consoleIP), color = Secondary)
                     }
+                    if (canStart) StartLoaderRow(starting, startError) {
+                        starting = true; startError = null
+                        scope.launch { startError = link.startLoader().error; starting = false }
+                    }
                 }
             }
             Spacer(Modifier.size(24.dp))
@@ -183,7 +195,7 @@ fun ScanScreen(link: Link, onClose: () -> Unit) {
     }
 }
 
-@Composable private fun Header(text: String) = Text(text.uppercase(), color = Secondary, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, top = 12.dp))
-@Composable private fun Footer(text: String) = Text(text, color = Secondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
-@Composable private fun Card(content: @Composable () -> Unit) =
+@Composable fun Header(text: String) = Text(text.uppercase(), color = Secondary, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, top = 12.dp))
+@Composable fun Footer(text: String) = Text(text, color = Secondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+@Composable fun Card(content: @Composable () -> Unit) =
     Column(Modifier.fillMaxWidth().background(Color.White.copy(0.1f), RoundedCornerShape(12.dp)).padding(horizontal = 16.dp)) { content() }

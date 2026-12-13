@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlinx.coroutines.CompletableDeferred
 
-enum class MainScreen { Menu, Scan }
+enum class MainScreen { Menu, Scan, Uploader, Essentials }
 
 /** The app's root: background plus whichever screen is showing. */
 @Composable
@@ -55,9 +55,16 @@ fun MainShell() {
             when (current) {
                 MainScreen.Menu -> MainMenuScreen(link) { tile ->
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (tile == MenuTile.Scan) screen = MainScreen.Scan   // the other tiles come in later steps
+                    when (tile) {   // the other tiles come in later steps
+                        MenuTile.Scan -> screen = MainScreen.Scan
+                        MenuTile.ElfUploader -> screen = MainScreen.Uploader
+                        MenuTile.Essentials -> screen = MainScreen.Essentials
+                        else -> {}
+                    }
                 }
                 MainScreen.Scan -> ScanScreen(link) { screen = MainScreen.Menu }
+                MainScreen.Uploader -> ELFUploaderScreen(link) { screen = MainScreen.Menu }
+                MainScreen.Essentials -> EssentialsScreen(link) { screen = MainScreen.Menu }
             }
         }
     }

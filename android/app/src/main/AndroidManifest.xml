@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <application
+        android:usesCleartextTraffic="true"
         android:label="PS5 Controller"
         android:theme="@style/Theme.PS5Controller">
         <activity

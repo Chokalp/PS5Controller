@@ -9,10 +9,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.ps5controller.protocol.DetectedDevice
 import com.ps5controller.protocol.LinkState
+import com.ps5controller.protocol.LOADER_PORT
+import com.ps5controller.protocol.PayloadManager
+import com.ps5controller.protocol.PortState
+import com.ps5controller.protocol.RunResult
+import com.ps5controller.protocol.probe
+import com.ps5controller.protocol.uploadELF as protocolUpload
 import com.ps5controller.protocol.checkLoader
 import com.ps5controller.protocol.ping as protocolPing
 import com.ps5controller.protocol.scan as protocolScan
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.net.Inet4Address
 
@@ -66,6 +74,31 @@ class Link(
             }
         }
     }
+
+    /** Runs in the link scope, so leaving the screen does not cut the connection. */
+    suspend fun uploadELF(data: ByteArray): RunResult = scope.async {
+        if (!ensureLocalNetwork()) return@async RunResult(false, "Local network access was denied.")
+        val ip = consoleIP
+        protocolUpload(data, ip).also { if (it.ok && ip == consoleIP && state != LinkState.Connected) state = LinkState.Connecting }
+    }.await()
+
+    suspend fun canStartLoader(): Boolean = consoleIP.isNotEmpty() && ensureLocalNetwork() && PayloadManager.canStartLoader(consoleIP)
+
+    /** Starts elfldr through the Payload Manager, then waits up to 5 s for 9021 to open. */
+    suspend fun startLoader(): RunResult = scope.async {
+        if (!ensureLocalNetwork()) return@async RunResult(false, "Local network access was denied.")
+        val ip = consoleIP
+        val started = PayloadManager.startLoader(ip)
+        if (!started.ok) return@async started
+        repeat(10) {
+            if (probe(ip, LOADER_PORT, 0.5) == PortState.OPEN) {
+                if (ip == consoleIP && state != LinkState.Connected) state = LinkState.LoaderOnly
+                return@async started
+            }
+            delay(500)
+        }
+        RunResult(false, "elfldr started, but port 9021 did not open.")
+    }.await()
 
     suspend fun ping(ip: String): DetectedDevice =
         if (ensureLocalNetwork()) protocolPing(ip) else DetectedDevice(ip)
