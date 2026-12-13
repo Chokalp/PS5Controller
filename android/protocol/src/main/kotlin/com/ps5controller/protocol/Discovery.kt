@@ -105,7 +105,7 @@ suspend fun ping(ip: String): DetectedDevice = coroutineScope {
 }
 
 /** Auto detect: asks every address on the /24 whether it is a PS5 and checks each for the loader. */
-suspend fun scan(myIP: String, knownPS5s: Set<String>, onProgress: (Int) -> Unit): List<DetectedDevice> {
+suspend fun scan(myIP: String, onProgress: (Int) -> Unit): List<DetectedDevice> {
     val hosts = scanHosts(myIP)
     val consoles = PlayStationDiscovery.search(hosts, 2.0)
     val loaders = HashSet<String>()
@@ -113,8 +113,8 @@ suspend fun scan(myIP: String, knownPS5s: Set<String>, onProgress: (Int) -> Unit
         onProgress(start * 100 / hosts.size)
         coroutineScope {
             hosts.subList(start, minOf(start + 48, hosts.size)).map { host ->
-                // Give known PS5s longer to answer; their Wi-Fi can be slow to wake.
-                val timeout = if (host in knownPS5s || host in consoles) 2.0 else 0.8
+                // Give PS5s longer to answer; their Wi-Fi can be slow to wake.
+                val timeout = if (host in consoles) 2.0 else 0.8
                 async { host to probe(host, LOADER_PORT, timeout) }
             }.forEach { job -> job.await().let { (host, state) -> if (state == PortState.OPEN) loaders += host } }
         }

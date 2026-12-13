@@ -92,7 +92,7 @@ class Link(
         scope.launch {
             try {
                 if (ensureLocalNetwork()) {
-                    foundDevices = protocolScan(myIP, emptySet()) { scanProgress = it }
+                    foundDevices = protocolScan(myIP) { scanProgress = it }
                 }
             } finally {
                 scanProgress = null
