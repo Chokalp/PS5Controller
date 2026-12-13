@@ -31,11 +31,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.ps5controller.protocol.Autoloader
+import com.ps5controller.protocol.FanController
 import com.ps5controller.protocol.FtpBrowser
 import kotlinx.coroutines.CompletableDeferred
 import java.io.File
 
-enum class MainScreen { Menu, Scan, Uploader, Autoloader, Essentials, Controller, Ftp }
+enum class MainScreen { Menu, Scan, Uploader, Autoloader, Essentials, Controller, Ftp, Fan }
 
 /** The app's root: background plus whichever screen is showing. */
 @Composable
@@ -54,6 +55,7 @@ fun MainShell() {
     }
     val loader = remember { Autoloader(File(context.filesDir, "Autoload"), scope) }   // lives here so a run survives leaving the screen
     var ftp by remember { mutableStateOf<FtpBrowser?>(null) }   // made on first use; lives here so settings and the open folder are kept
+    val fan = remember { FanController(scope) }   // lives here so a change finishes after the screen is left
     val adding = remember { mutableStateOf(false) }   // picked files still being read
     // Leaving the foreground removes the virtual controller on the PS5; coming back listens again.
     // Rotation does not stop the activity (configChanges), so it never disconnects.
@@ -91,14 +93,14 @@ fun MainShell() {
             when (current) {
                 MainScreen.Menu -> MainMenuScreen(link) { tile ->
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    when (tile) {   // the other tiles come in later steps
+                    when (tile) {
                         MenuTile.Scan -> screen = MainScreen.Scan
                         MenuTile.ElfUploader -> screen = MainScreen.Uploader
                         MenuTile.Autoloader -> screen = MainScreen.Autoloader
                         MenuTile.Essentials -> screen = MainScreen.Essentials
                         MenuTile.Remote -> screen = MainScreen.Controller
                         MenuTile.Ftp -> { if (ftp == null) ftp = ftpBrowser(context, scope); screen = MainScreen.Ftp }
-                        else -> {}
+                        MenuTile.Fan -> { if (ftp == null) ftp = ftpBrowser(context, scope); screen = MainScreen.Fan }   // for the FTP port and login
                     }
                 }
                 MainScreen.Scan -> ScanScreen(link) { screen = MainScreen.Menu }
@@ -107,6 +109,7 @@ fun MainShell() {
                 MainScreen.Essentials -> EssentialsScreen(link) { screen = MainScreen.Menu }
                 MainScreen.Controller -> ControllerScreen(link) { screen = MainScreen.Menu }
                 MainScreen.Ftp -> FtpScreen(link, ftp!!, scope) { screen = MainScreen.Menu }
+                MainScreen.Fan -> FanScreen(link, fan, ftp!!, scope, { screen = MainScreen.Scan }) { screen = MainScreen.Menu }
             }
         }
     }

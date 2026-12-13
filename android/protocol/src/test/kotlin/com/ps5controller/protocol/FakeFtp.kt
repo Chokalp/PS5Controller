@@ -33,6 +33,8 @@ class FakeFtp(
     @Volatile var abortRetr = false
     /** STOR reads the whole upload, then answers 452; what was written stays, like a full disk. */
     @Volatile var failStor = false
+    /** STOR keeps only the first half of what arrived but answers 226, like a disk that fills silently. */
+    @Volatile var shortStor = false
     /** RNTO answers 553 and renames nothing. */
     @Volatile var failRename = false
     /** LIST waits this long after its 150 reply before sending the listing. */
@@ -140,6 +142,7 @@ class FakeFtp(
                         }
                         true
                     } catch (e: Exception) { false }
+                    if (shortStor) files.computeIfPresent(arg) { _, old -> old.copyOf(old.size / 2) }
                     reply(when {
                         !whole -> "426 Connection closed; transfer aborted."
                         failStor -> "452 No space left on device."
