@@ -3,7 +3,10 @@ package com.ps5controller.protocol
 import com.ps5controller.protocol.FanController.Notice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -85,6 +88,54 @@ class FanControllerTest {
         assertEquals(Notice("81 °C is hotter than your PS5's own limit of 80 °C.", true), fan.notice.value)
         assertTrue(ps5.sets().isEmpty())
         assertTrue(ftp.commandsStartingWith("STOR").isEmpty())
+    }
+
+    // Final audit: Start FTP sends through the app (like FtpBrowser.startServer), to the console's
+    // host. A failed send says so and frees the screen; a second tap while sending sends nothing.
+    @Test(timeout = 30_000) fun startFtpSendsOnceToTheConsoleAndReportsAFailedSend() = rig(ftpOn = false) {
+        val hosts = mutableListOf<String>()
+        val gate = CompletableDeferred<Unit>()
+        val send: suspend (String) -> RunResult = { host -> hosts += host; gate.await(); RunResult(false, "refused") }
+        coroutineScope {
+            launch { fan.startFTP(send) }
+            launch { fan.startFTP(send) }       // the second tap, while the first is still sending
+            launch { gate.complete(Unit) }
+        }
+        settle()
+        assertEquals(listOf("127.0.0.1"), hosts)
+        assertEquals(Notice("Couldn't send it. Start the ELF loader on the PS5 first (port 9021).", true), fan.notice.value)
+        assertNull(fan.step.value)
+        assertTrue(fan.ftpOff.value)
+    }
+
+    // Final audit: one or two missed readings keep the screen up but marked stale, and changes
+    // are locked meanwhile; a good read unlocks them; the third miss in a row leaves Ready.
+    @Test(timeout = 60_000) fun missedReadingsLockChangesUntilAGoodRead() = rig {
+        val settings = FtpSettings("127.0.0.1", ftp.port, "anonymous", "")
+        suspend fun miss() { ps5.down = true; fan.poll(settings) }
+        miss()
+        assertEquals(FanController.Phase.Ready, fan.phase.value)
+        assertTrue(fan.stale.value)
+        assertFalse(fan.canChange)
+        fan.setTarget(65)
+        settle()
+        assertTrue(ps5.sets().isEmpty())
+        assertTrue(ftp.commandsStartingWith("STOR").isEmpty())
+
+        ps5.down = false
+        fan.poll(settings)
+        assertFalse(fan.stale.value)
+        assertTrue(fan.canChange)
+
+        miss()
+        miss()
+        assertEquals(FanController.Phase.Ready, fan.phase.value)
+        assertTrue(fan.stale.value)
+        assertFalse(fan.canChange)
+        miss()
+        assertTrue(fan.phase.value != FanController.Phase.Ready)
+        assertFalse(fan.stale.value)
+        assertFalse(fan.canChange)
     }
 
     // No FTP means no backups, so no changes.

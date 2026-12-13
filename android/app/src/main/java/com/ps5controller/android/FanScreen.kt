@@ -41,7 +41,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -337,7 +336,7 @@ fun FanScreen(link: Link, fan: FanController, ftp: FtpBrowser, scope: CoroutineS
                             OutlinedButton({
                                 scope.launch {
                                     val data = withContext(Dispatchers.IO) { runCatching { context.assets.open("ftpsrv-ps5.elf").use { it.readBytes() } }.getOrNull() }
-                                    if (data != null && link.ensureLocalNetwork()) fan.startFTP(data)
+                                    if (data != null) fan.startFTP { link.uploadELF(data, it) }
                                 }
                             }, enabled = !busy) { Text("Start FTP") }
                         } else if (backupError != null) {
@@ -474,9 +473,10 @@ private class Motor {
 @Composable
 private fun FanGraphic(speed: Float, tint: Color, modifier: Modifier) {
     val motor = remember { Motor() }
-    val wanted by rememberUpdatedState(speed)
     var frame by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) { while (true) withFrameNanos { motor.advance(it, wanted); frame = it } }
+    LaunchedEffect(speed) {      // no frames once it has stopped
+        do withFrameNanos { motor.advance(it, speed); frame = it } while (speed > 0f || motor.speed > 0f)
+    }
 
     Canvas(modifier) {
         frame   // read, so every frame redraws

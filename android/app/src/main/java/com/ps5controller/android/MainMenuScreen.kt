@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,6 +54,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -69,14 +72,14 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-enum class MenuTile(val title: String, val shortName: String, val c1: Long, val c2: Long, val icon: String) {
-    ElfUploader("ELF Uploader", "Upload", 0xFF5C8A, 0x7A1250, "⇧"),
-    Autoloader("Autoloader", "Autoload", 0x9B6BFF, 0x32168A, "☰"),
-    Scan("Scan Network", "Scan", 0x2FD58A, 0x075A55, "◉"),
-    Remote("PS5 Remote", "Remote", 0x5A6384, 0x0D1022, "✜"),
-    Ftp("FTP", "FTP", 0x3B9BFF, 0x0A2C94, "▤"),
-    Essentials("Essential Packages", "Packages", 0xFFAD42, 0x9C3310, "▣"),
-    Fan("Fan Control", "Fan", 0x35DCE0, 0x0A5282, "✲"),
+enum class MenuTile(val title: String, val shortName: String, val c1: Long, val c2: Long, @DrawableRes val icon: Int) {
+    ElfUploader("ELF Uploader", "Upload", 0xFF5C8A, 0x7A1250, R.drawable.ic_menu_upload),
+    Autoloader("Autoloader", "Autoload", 0x9B6BFF, 0x32168A, R.drawable.ic_menu_autoload),
+    Scan("Scan Network", "Scan", 0x2FD58A, 0x075A55, R.drawable.ic_menu_scan),
+    Remote("PS5 Remote", "Remote", 0x5A6384, 0x0D1022, R.drawable.ic_menu_remote),
+    Ftp("FTP", "FTP", 0x3B9BFF, 0x0A2C94, R.drawable.ic_menu_ftp),
+    Essentials("Essential Packages", "Packages", 0xFFAD42, 0x9C3310, R.drawable.ic_menu_packages),
+    Fan("Fan Control", "Fan", 0x35DCE0, 0x0A5282, R.drawable.ic_menu_fan),
 }
 
 // Everything is drawn on a fixed 390 x 844 canvas (1 unit = 1 dp), then scaled to fit.
@@ -164,6 +167,11 @@ fun MainMenuScreen(link: Link, onOpen: (MenuTile) -> Unit) {
     }
 }
 
+/** The tile's symbol, about as big as the SF Symbol at the Swift's point size (1.2 times it). */
+@Composable
+private fun Symbol(tile: MenuTile, size: Int, modifier: Modifier = Modifier, tint: Color = Color.White) =
+    Icon(painterResource(tile.icon), null, modifier.requiredSize(size.dp), tint)
+
 @Composable
 private fun ShapeRow(size: Float, modifier: Modifier = Modifier) = Row(modifier, horizontalArrangement = Arrangement.spacedBy(size.dp), verticalAlignment = Alignment.CenterVertically) {
     for ((glyph, c) in listOf("△" to 0x40E0B0L, "○" to 0xFF6A6FL, "✕" to 0x7FB2FFL, "□" to 0xF58BDCL))
@@ -207,7 +215,7 @@ private fun Core(dragged: MenuTile?, armed: Boolean) {
         }
         Column(Modifier.width(145.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.height(38.dp), contentAlignment = Alignment.Center) {
-                if (dragged != null) Text(dragged.icon, color = Color.White, fontSize = 34.sp) else ShapeRow(17f)
+                if (dragged != null) Symbol(dragged, 40) else ShapeRow(17f)
             }
             Text(dragged?.title ?: "Rotate", color = Color.White, fontSize = 22.sp, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
             Text(if (armed) "Release to open" else if (dragged == null) "Drag a tile down" else "Keep turning",
@@ -258,9 +266,9 @@ private fun Tile(tile: MenuTile, angle: Double, lifted: Boolean) {
             .border(if (lifted) 2.5.dp else 1.dp, if (lifted) Color.White else Color.White.copy(0.25f), shape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(tile.icon, color = Color.White.copy(0.13f), fontSize = 62.sp, fontWeight = FontWeight.Bold, modifier = Modifier.absoluteOffset(22.dp, (-16).dp))
+        Symbol(tile, 74, Modifier.absoluteOffset(22.dp, (-16).dp), Color.White.copy(0.13f))
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(tile.icon, color = Color.White, fontSize = 28.sp, modifier = Modifier.height(33.dp))
+            Symbol(tile, 33)
             Text(tile.shortName, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }

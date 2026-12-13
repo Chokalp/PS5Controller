@@ -3,6 +3,7 @@ package com.ps5controller.protocol
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 /** What a fan file on the PS5 says. */
 sealed interface FanSetting {
@@ -45,7 +46,9 @@ class FanStore(private val ftp: FtpSettings) {
      */
     suspend fun backUp(at: Date = Date()): String = session { client ->
         val now = keepOriginal(client)
-        val name = COPY_PREFIX + SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(at)
+        // UTC, so names still sort by age across a time zone or daylight saving change.
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        val name = COPY_PREFIX + stamp.format(at)
         write(now.target ?: NO_FILE, name, client)
         // Never the copy just written, even if the phone's clock makes it look old.
         try {

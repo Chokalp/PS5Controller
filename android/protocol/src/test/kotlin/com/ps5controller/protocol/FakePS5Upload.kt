@@ -29,6 +29,8 @@ class FakePS5Upload(@Volatile var token: String = "0a1b2c3d") : AutoCloseable {
     @Volatile var stock = 80
     /** Accepts a set but the fan keeps aiming for the old target, and nothing is saved. */
     @Volatile var ignoreSet = false
+    /** Answer every POST with 503, as if PS5 Upload were busy or hanging. */
+    @Volatile var down = false
     /** Answer this many POSTs with 401 whatever the token. */
     @Volatile var unauthorized = 0
     /** The console's FTP, where the fan file is saved. null: it applies but never saves. */
@@ -75,6 +77,7 @@ class FakePS5Upload(@Volatile var token: String = "0a1b2c3d") : AutoCloseable {
         val (status, reply) = when {
             method == "GET" && path == "/api/token" -> 200 to """{"token": "${token.replace("\r", "\\r").replace("\n", "\\n")}"}"""
             method != "POST" -> 404 to """{"error":"not_found"}"""
+            down -> 503 to """{"error":"busy"}"""
             unauthorized > 0 -> { unauthorized--; 401 to """{"error":"bad_token"}""" }
             request.token != token -> 401 to """{"error":"bad_token"}"""
             path == "/api/fan" -> 200 to reading()

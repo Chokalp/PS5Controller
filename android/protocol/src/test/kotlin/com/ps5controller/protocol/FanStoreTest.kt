@@ -9,6 +9,7 @@ import org.junit.Test
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 const val FAN = "/data/ps5upload/fan_threshold.conf"
 const val ORIGINAL = "/data/ps5upload/fan_threshold.conf.ps5controller-backup"
@@ -57,12 +58,17 @@ class FanStoreTest {
     }
 
     // Fix 7: backUp reuses keepOriginal's snapshot, so the fan file is read once. The copy is
-    // named after the date (local time, yyyyMMdd-HHmmss-SSS) and holds the file as it was.
+    // named after the date in UTC (yyyyMMdd-HHmmss-SSS), whatever the phone's time zone, so a
+    // change of zone or winter time never reorders the copies (final audit decision).
     @Test(timeout = 20_000) fun backUpReadsTheFanFileOnceAndSavesADatedCopy() = runBlocking<Unit> {
-        fanConsole().use { ftp ->
+        val zone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Kiritimati"))     // UTC+14: local time would show
+        try { fanConsole().use { ftp ->
             val date = Date(1_765_432_109_876)
             val name = FanStore(ftp.settings()).backUp(date)
-            val expected = "fan_threshold.conf.before-" + SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(date)
+            val utc = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+            val expected = "fan_threshold.conf.before-" + utc.format(date)
+            assertEquals("fan_threshold.conf.before-20251211-054829-876", expected)
             assertEquals(expected, name)
             assertEquals("v2 70\n", ftp.text("/data/ps5upload/$expected"))
             assertEquals("v2 70\n", ftp.text(ORIGINAL))
@@ -70,7 +76,7 @@ class FanStoreTest {
             val back = ftp.commands.indexOf("RETR /data/ps5upload/$expected.ps5controller-new")
             assertTrue("not read back before the swap", back >= 0 && back < ftp.commands.indexOf("RNTO /data/ps5upload/$expected"))
             ftp.assertFanFileUntouched()
-        }
+        } } finally { TimeZone.setDefault(zone) }
     }
 
     // Fix 7: after a successful backup only the newest 20 dated copies remain. The original stays.

@@ -8,6 +8,7 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
         android:label="PS5 Controller"
+        android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.PS5Controller">
         <activity
             android:name=".MainActivity"

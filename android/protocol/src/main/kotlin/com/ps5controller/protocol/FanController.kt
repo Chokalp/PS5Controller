@@ -250,14 +250,14 @@ class FanController(
         _step.value = null
     }
 
-    /** Sends the bundled FTP server [payload], which is needed for backups. */
-    fun startFTP(payload: ByteArray) {
+    /** Sends the bundled FTP server, which is needed for backups, with [send] (to the PS5's ELF loader). */
+    fun startFTP(send: suspend (String) -> RunResult) {
         if (busy) return
         _step.value = "Starting FTP on your PS5…"
         _notice.value = null
         val target = settings
         scope.launch {
-            if (uploadELF(payload, target.host).ok) {
+            if (send(target.host).ok) {
                 for (attempt in 1..10) {
                     delay(1_000)
                     if (probe(target.host, target.port, 1.0) == PortState.OPEN) break
