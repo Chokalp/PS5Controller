@@ -2,7 +2,7 @@
 
 An all-in-one iPhone tool for a jailbroken PS5: send payloads, run them in order, browse files, control the fan, use your phone as a controller, and install handy packages.
 
-Developed by [@mrcreator1](https://x.com/mrcreator1)
+Original iOS app by [@mrcreator1](https://x.com/mrcreator1). [Android version](#android) by [Chokalp](https://github.com/Chokalp).
 
 <p align="center">
   <img src="docs/images/menu.jpg" width="260" alt="Main menu">
@@ -38,7 +38,7 @@ The ELF loader on the PS5 receiving a payload from the app:
   <img src="docs/images/ps5-loader.jpg" width="420" alt="PS5 showing the ELF loader bootstrapping">
 </p>
 
-## How to install (easy guide)
+## How to install on iPhone (easy guide)
 
 This app isn't on the App Store, so you install it yourself. This is called **sideloading**. It takes about 10 minutes and it's free.
 
@@ -106,18 +106,41 @@ Payload Manager, kstuff-ng 1.04, FTP Server, ShadowMount+, PS5 Upload, BFpilot, 
 
 ## Android
 
-An Android port lives in `android/` (Kotlin, Jetpack Compose, Android 10 or newer). See `android/PLAN.md` for the state of each step and the build command. Debug APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
+A port of the iPhone app, in `android/` (Kotlin, Jetpack Compose), for Android 10 or newer. All the features above are there: Scan, ELF Uploader, Autoloader, Remote, FTP, Essential Packages and Fan Control. It was tested on a OnePlus 12 (Android 13) with a PS5 on firmware 11.60. Other phones and firmware versions are untested.
 
-### Fan control (Android)
+### Differences from the iPhone app
+
+- A green **Sent** button in Packages shows what the app has already sent to the selected PS5.
+- The Autoloader can also add the payloads that come with the app.
+- Replacing a file over FTP uploads to a temporary file first, so a failed upload keeps the old file. The PS5 needs room for both.
+- Copy, Duplicate and Download are refused when the phone does not have enough free space.
+- The fan's original setting is read back before it is kept, and only the newest 20 dated backups are kept.
+
+### Install
+
+Build the APK (below), copy `android/app/build/outputs/apk/debug/app-debug.apk` to your phone, open it, and allow installing from that source.
+
+### Fan control setup
 
 Fan control needs PS5 Upload running on the PS5.
 
 1. After the jailbreak, start the ELF loader, then send **PS5 Upload** from Packages in the app.
 2. On the PS5, open PS5 Upload → Settings → turn on **Allow other devices on the network**. Only do this on a network you trust.
-3. In the app, send **FTP Server** from Packages. The app needs it to back up your fan setting before any change.
+3. Send **FTP Server** from Packages. The app needs it to back up your fan setting before any change.
 4. In the app, open **Fan**.
 
-## Build
+The fan is real hardware: try a slightly cooler target first, and keep the console ventilated.
+
+### Build the APK
+
+You need JDK 17 and the Android SDK (platform 37.1). Set `ANDROID_HOME` (or `sdk.dir` in `android/local.properties`), then:
+
+```
+cd android
+./gradlew :protocol:test assembleDebug
+```
+
+## Build (iOS)
 
 Open `PS5Controller.xcodeproj` in Xcode (iOS 26.5 or newer), choose your own signing team and bundle identifier, and run it on your iPhone.
 
