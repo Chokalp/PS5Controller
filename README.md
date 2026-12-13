@@ -96,13 +96,13 @@ Every payload the app sends goes to **TCP port 9021 on the PS5**, so a loader mu
 - **OnionHEN** and **Payload Manager** run their own loaders bound to `127.0.0.1` only. They work on the console but refuse the phone. OnionHEN itself requires an external elfldr on 9021.
 - The **etaHEN experimental build for 11.60** has no 9021 loader and puts FTP on 1337. Not supported.
 
-Recommended order after the exploit, in Payload Manager: kstuff-ng, onionHEN, **elfldr**, then ftpsrv (FTP on 2121) and ps5upload (fan API on 9180). If elfldr is missing, the Android app shows **Start ELF loader** on the Scan screen when the PS5 answers and Payload Manager is running on 8084; it installs and starts elfldr for you. After a reboot of the console, the loaders must be started again.
+**You do not need etaHEN or OnionHEN for this app.** After the jailbreak, only **elfldr** must be running. Load it from Payload Manager (or send it with your usual loader), then everything else, kstuff-ng included, can be sent from the app's Packages screen. For FTP and Fan Control also start ftpsrv (FTP on 2121) and ps5upload (fan API on 9180), both bundled. If elfldr is missing but Payload Manager is running on 8084, the Android app shows **Start ELF loader** on the Scan screen and installs and starts elfldr for you. After a reboot of the console, the loaders must be started again.
 
 **Fan Control** talks to PS5 Upload, so send *PS5 Upload* from Essential Packages first, then on the PS5 open PS5 Upload → Settings and turn on **Allow other devices on the network**. Backups are saved over FTP, so start the FTP server too.
 
 ## Bundled packages
 
-Payload Manager, kstuff 1.15, FTP Server, ShadowMount+, PS5 Upload, BFpilot, Remote Service, Ghosttooth, GTA 6 Mods Loader, AirPlay, LiveShell and the YouTube mod (ytps5). They live in `PS5Controller/extras/` and belong to their respective authors.
+Payload Manager, kstuff-ng 1.04, FTP Server, ShadowMount+, PS5 Upload, BFpilot, Remote Service, Ghosttooth, GTA 6 Mods Loader, AirPlay, LiveShell and the YouTube mod (ytps5). They live in `PS5Controller/extras/` and belong to their respective authors.
 
 ## Android
 

@@ -12,7 +12,7 @@ class PackageTest {
 
     @Test fun essentialMatchesSwiftInOrder() = assertEquals(listOf(
         listOf("pldmgr_v0.6.6", "Payload Manager 0.6.6", "Manage and launch payloads from a web page."),
-        listOf("kstuff-1.15-dr-test3-stable", "kstuff 1.15", "Kernel patches that many homebrew apps need."),
+        listOf("kstuff-ng-1.04", "kstuff-ng 1.04", "Kernel patches that many homebrew apps need."),
         listOf("ftpsrv-ps5", "FTP Server", "Browse the PS5's files. Used by the FTP screen."),
         listOf("shadowmountplus", "ShadowMount+", "Finds and mounts your game folders and images."),
         listOf("ps5upload", "PS5 Upload", "Receives fast transfers from the PS5 Upload computer app."),
