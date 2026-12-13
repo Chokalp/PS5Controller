@@ -108,6 +108,15 @@ Payload Manager, kstuff-ng 1.04, FTP Server, ShadowMount+, PS5 Upload, BFpilot, 
 
 An Android port lives in `android/` (Kotlin, Jetpack Compose, Android 10 or newer). See `android/PLAN.md` for the state of each step and the build command. Debug APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
 
+### Fan control (Android)
+
+Fan control needs PS5 Upload running on the PS5.
+
+1. After the jailbreak, start the ELF loader, then send **PS5 Upload** from Packages in the app.
+2. On the PS5, open PS5 Upload → Settings → turn on **Allow other devices on the network**. Only do this on a network you trust.
+3. In the app, send **FTP Server** from Packages. The app needs it to back up your fan setting before any change.
+4. In the app, open **Fan**.
+
 ## Build
 
 Open `PS5Controller.xcodeproj` in Xcode (iOS 26.5 or newer), choose your own signing team and bundle identifier, and run it on your iPhone.
