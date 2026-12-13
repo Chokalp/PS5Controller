@@ -172,6 +172,32 @@ class FtpBrowserTest {
         assertEquals(setOf("/data/big.bin"), ftp.files.keys)
     }
 
+    // Finding 1 (supervisor): a shortcut shown as a file lists only its target's path length as its
+    // size, so fix 6 can't check it. Duplicate and Copy refuse it before any transfer; Move is still allowed.
+    @Test(timeout = 20_000) fun shortcutShownAsAFileCannotBeCopied() = runBlocking<Unit> {
+        ftp.file("/data/target.bin", ByteArray(5000))
+        ftp.link("/data/filelink", "/data/target.bin")
+        val browser = connected(freeSpace = { 1000L })   // more than the listed size (16), less than the file
+        browser.load("/data")
+        browser.open(browser.item("filelink"))
+        val shortcut = browser.item("filelink")
+        assertTrue(shortcut.entry.isLink && !shortcut.entry.isFolder)
+        val refused = "Can't copy a shortcut: its real size is unknown."
+
+        browser.duplicate(shortcut)
+        assertEquals(refused, browser.awaitNotice())
+
+        browser.hold(shortcut, toMove = false)
+        assertEquals(refused, browser.notice.value)
+        assertNull(browser.clipboard.value)
+
+        browser.hold(shortcut, toMove = true)
+        assertEquals(FtpBrowser.Clipboard(shortcut, isMove = true), browser.clipboard.value)
+
+        for (verb in listOf("RETR", "STOR")) assertEquals(verb, emptyList<String>(), ftp.commandsStartingWith(verb))
+        assertEquals(setOf("/data/target.bin"), ftp.files.keys)
+    }
+
     // A folder can't be pasted inside itself (copy would nest copies until the depth limit).
     @Test(timeout = 20_000) fun folderCannotGoInsideItself() = runBlocking<Unit> {
         ftp.folder("/data/games/sub")

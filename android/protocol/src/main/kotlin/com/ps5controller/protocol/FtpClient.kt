@@ -38,9 +38,10 @@ class FtpException(message: String) : Exception(message)
 
 internal fun Char.isNewline() = this in "\n\r\u000B\u000C\u0085  "
 
+private val collator = Collator.getInstance()
+
 /** Names as Finder sorts them (localizedStandardCompare): case-insensitive, numbers by value. */
 val naturalOrder: Comparator<String> = Comparator { a, b ->
-    val collator = Collator.getInstance()
     var i = 0
     var j = 0
     var result = 0

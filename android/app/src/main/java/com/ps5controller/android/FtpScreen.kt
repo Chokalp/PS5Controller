@@ -495,13 +495,14 @@ private fun ItemMenu(
         action("View", run = view)
         action("Download") { ftp.download(item) }
     }
+    val canCopy = !entry.isSpecial && !(entry.isLink && !entry.isFolder)   // a shortcut shown as a file has no real size
     action("Get Info", run = info)
     HorizontalDivider()
     if (!item.isProtected) {
         action("Rename", run = rename)
-        if (!entry.isSpecial) action("Duplicate") { ftp.duplicate(item) }
+        if (canCopy) action("Duplicate") { ftp.duplicate(item) }
     }
-    if (!entry.isSpecial) action("Copy") { ftp.hold(item, toMove = false) }
+    if (canCopy) action("Copy") { ftp.hold(item, toMove = false) }
     if (!item.isProtected) action("Move") { ftp.hold(item, toMove = true) }
     action("Copy Path") { copyPath(context, item.path); ftp.tell("Path copied.") }
     if (!item.isProtected) {

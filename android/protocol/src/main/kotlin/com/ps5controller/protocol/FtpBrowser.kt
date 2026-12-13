@@ -280,14 +280,24 @@ class FtpBrowser(
         }
     }
 
-    fun duplicate(item: FtpItem) = copy(item, item.parent)
+    fun duplicate(item: FtpItem) {
+        if (!refusesCopy(item)) copy(item, item.parent)
+    }
 
     fun hold(item: FtpItem, toMove: Boolean) {
+        if (!toMove && refusesCopy(item)) return
         _clipboard.value = Clipboard(item, toMove)
         _notice.value = null
     }
 
     fun clearClipboard() { _clipboard.value = null }
+
+    /** A shortcut shown as a file lists its target's length, so the free-space check can't work. */
+    private fun refusesCopy(item: FtpItem): Boolean {
+        val refused = item.entry.isLink && !item.entry.isFolder
+        if (refused) _notice.value = "Can't copy a shortcut: its real size is unknown."
+        return refused
+    }
 
     /** For messages that come from the screen itself ("Path copied.", "Saved."). */
     fun tell(message: String) { _notice.value = message }
