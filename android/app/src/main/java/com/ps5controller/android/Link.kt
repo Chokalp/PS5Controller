@@ -137,10 +137,14 @@ class Link(
 /** The phone's Wi-Fi IPv4 address, or null when not on Wi-Fi. */
 fun wifiIPv4(context: Context): String? {
     val cm = context.getSystemService(ConnectivityManager::class.java)
-    val net = cm.activeNetwork ?: return null
-    if (cm.getNetworkCapabilities(net)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true) return null
-    return cm.getLinkProperties(net)?.linkAddresses?.map { it.address }?.filterIsInstance<Inet4Address>()
-        ?.firstOrNull()?.hostAddress
+    // Every network, not only the active one: a Wi-Fi without internet is not the active one.
+    @Suppress("DEPRECATION")
+    return cm.allNetworks.filter { net ->
+        cm.getNetworkCapabilities(net)?.let {   // a VPN over Wi-Fi reports Wi-Fi too, with its own address
+            it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        } == true
+    }.flatMap { cm.getLinkProperties(it)?.linkAddresses.orEmpty() }.map { it.address }.filterIsInstance<Inet4Address>()
+        .firstOrNull()?.hostAddress
 }
 
 const val LOCAL_NETWORK_PERMISSION = Manifest.permission.ACCESS_LOCAL_NETWORK

@@ -37,13 +37,13 @@ fun MainShell() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asking?.complete(it) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asking?.complete(it); asking = null }
     val link = remember {
         Link(scope, { wifiIPv4(context) }) {
             // Android 17 asks before the first socket; below that there is nothing to ask.
             if (Build.VERSION.SDK_INT < 37 ||
                 context.checkSelfPermission(LOCAL_NETWORK_PERMISSION) == PackageManager.PERMISSION_GRANTED) true
-            else CompletableDeferred<Boolean>().also { asking = it; launcher.launch(LOCAL_NETWORK_PERMISSION) }.await()
+            else (asking ?: CompletableDeferred<Boolean>().also { asking = it; launcher.launch(LOCAL_NETWORK_PERMISSION) }).await()   // one dialog for all callers
         }
     }
     // Leaving the foreground removes the virtual controller on the PS5; coming back listens again.
