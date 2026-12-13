@@ -39,6 +39,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private var cachedKeys = emptyMap<String, String>()   // the bundled assets can't change while the app runs
+
 /** The recommended payloads, each one tap away from the selected PS5. */
 @Composable
 fun EssentialsScreen(link: Link, onClose: () -> Unit) {
@@ -50,10 +52,10 @@ fun EssentialsScreen(link: Link, onClose: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var canStart by remember { mutableStateOf(false) }
 
-    val keys by produceState(emptyMap<String, String>()) {
-        value = withContext(Dispatchers.IO) {
+    val keys by produceState(cachedKeys) {
+        if (value.isEmpty()) value = withContext(Dispatchers.IO) {
             (Package.essential + Package.more).associate { p -> p.file to context.assets.open("${p.file}.elf").use { payloadKey(it.readBytes()) } }
-        }
+        }.also { cachedKeys = it }
     }
 
     fun send(p: Package) {

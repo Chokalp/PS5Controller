@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.ps5controller.protocol.Autoloader
+import com.ps5controller.protocol.FtpBrowser
 import kotlinx.coroutines.CompletableDeferred
 import java.io.File
 
@@ -52,7 +53,7 @@ fun MainShell() {
         }
     }
     val loader = remember { Autoloader(File(context.filesDir, "Autoload"), scope) }   // lives here so a run survives leaving the screen
-    val ftp = remember { ftpBrowser(context, scope) }   // lives here so settings and the open folder are kept
+    var ftp by remember { mutableStateOf<FtpBrowser?>(null) }   // made on first use; lives here so settings and the open folder are kept
     val adding = remember { mutableStateOf(false) }   // picked files still being read
     // Leaving the foreground removes the virtual controller on the PS5; coming back listens again.
     // Rotation does not stop the activity (configChanges), so it never disconnects.
@@ -69,8 +70,9 @@ fun MainShell() {
     val haptic = LocalHapticFeedback.current
     val running by loader.isRunning.collectAsState()
     val view = LocalView.current
-    DisposableEffect(running) {
-        view.keepScreenOn = running   // don't let the phone sleep mid-run
+    val transferring = ftp?.transferName?.collectAsState()?.value != null
+    DisposableEffect(running || transferring) {
+        view.keepScreenOn = running || transferring   // don't let the phone sleep mid-run or mid-transfer
         onDispose { view.keepScreenOn = false }
     }
     val runsEnded by loader.runsEnded.collectAsState()
@@ -95,7 +97,7 @@ fun MainShell() {
                         MenuTile.Autoloader -> screen = MainScreen.Autoloader
                         MenuTile.Essentials -> screen = MainScreen.Essentials
                         MenuTile.Remote -> screen = MainScreen.Controller
-                        MenuTile.Ftp -> screen = MainScreen.Ftp
+                        MenuTile.Ftp -> { if (ftp == null) ftp = ftpBrowser(context, scope); screen = MainScreen.Ftp }
                         else -> {}
                     }
                 }
@@ -104,7 +106,7 @@ fun MainShell() {
                 MainScreen.Autoloader -> AutoloaderScreen(link, loader, scope, adding) { screen = MainScreen.Menu }
                 MainScreen.Essentials -> EssentialsScreen(link) { screen = MainScreen.Menu }
                 MainScreen.Controller -> ControllerScreen(link) { screen = MainScreen.Menu }
-                MainScreen.Ftp -> FtpScreen(link, ftp, scope) { screen = MainScreen.Menu }
+                MainScreen.Ftp -> FtpScreen(link, ftp!!, scope) { screen = MainScreen.Menu }
             }
         }
     }

@@ -73,14 +73,19 @@ class Autoloader(private val folder: File, private val scope: CoroutineScope) {
 
     /** Copies the picked files (name and opener) into the app and adds them to the end of the queue. */
     fun add(files: List<Pair<String, () -> InputStream>>) {
-        if (_isRunning.value) return
-        val unreadable = mutableListOf<String>()
-        for ((name, open) in files) {
-            val item = AutoloadItem(name = name)
-            runCatching { open().use { input -> writeAtomically(File(folder, item.storedFileName)) { input.copyTo(it) } } }
-                .onSuccess { _items.value += item }
-                .onFailure { unreadable += name }
-        }
+        if (!_isRunning.value) append(stage(files))
+    }
+
+    /** The slow half of [add]: only writes each file under its own new name, so it may run off the main thread. */
+    fun stage(files: List<Pair<String, () -> InputStream>>): List<Pair<AutoloadItem, Boolean>> = files.map { (name, open) ->
+        val item = AutoloadItem(name = name)
+        item to runCatching { open().use { input -> writeAtomically(File(folder, item.storedFileName)) { input.copyTo(it) } } }.isSuccess
+    }
+
+    /** The other half: changes the queue, so it runs where the other edits do. */
+    fun append(staged: List<Pair<AutoloadItem, Boolean>>) {
+        _items.value += staged.filter { it.second }.map { it.first }
+        val unreadable = staged.filterNot { it.second }.map { it.first.name }
         edited(if (unreadable.isEmpty()) null else "Couldn't add: ${unreadable.joinToString(", ")}")
     }
 

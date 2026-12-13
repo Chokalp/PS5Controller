@@ -18,8 +18,11 @@ import kotlin.concurrent.thread
 class FakeFtp(
     /** null: any password is accepted, like ftpsrv. */
     private val password: String? = null,
-    /** The address in the PASV reply. The data port is always on 127.0.0.1. */
+    /** The address in the PASV reply. The data port is always on [bindAddress]. */
     private val pasvHost: String = "127,0,0,1",
+    /** Where it listens: 127.0.0.2 stands for a second PS5 (Linux routes all of 127/8 to loopback). */
+    private val bindAddress: String = "127.0.0.1",
+    bindPort: Int = 0,
 ) : AutoCloseable {
     val files: MutableMap<String, ByteArray> = ConcurrentHashMap()
     val folders: MutableSet<String> = ConcurrentHashMap.newKeySet<String>().apply { add("/") }
@@ -28,10 +31,14 @@ class FakeFtp(
     val commands = CopyOnWriteArrayList<String>()
     /** RETR sends half the file, closes the data connection, then answers 426. */
     @Volatile var abortRetr = false
-    /** STOR reads the whole upload, then answers 452 and keeps nothing. */
+    /** STOR reads the whole upload, then answers 452; what was written stays, like a full disk. */
     @Volatile var failStor = false
+    /** RNTO answers 553 and renames nothing. */
+    @Volatile var failRename = false
+    /** LIST waits this long after its 150 reply before sending the listing. */
+    @Volatile var listDelayMs = 0L
 
-    private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+    private val server = ServerSocket(bindPort, 50, InetAddress.getByName(bindAddress))
     val port: Int get() = server.localPort
 
     init {
@@ -96,12 +103,13 @@ class FakeFtp(
                 "TYPE" -> reply("200 Type set to I.")
                 "CWD" -> if (isFolder(arg)) { cwd = arg; reply("250 Directory changed.") } else reply("550 Not a directory.")
                 "PASV" -> {
-                    val s = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+                    val s = ServerSocket(0, 1, InetAddress.getByName(bindAddress))
                     pasv = s
                     reply("227 Entering Passive Mode ($pasvHost,${s.localPort / 256},${s.localPort % 256}).")
                 }
                 "LIST" -> {
                     reply("150 Opening data connection.")
+                    Thread.sleep(listDelayMs)
                     data()?.use { it.getOutputStream().write(listing(cwd).toByteArray(Charsets.UTF_8)) }
                     reply("226 Transfer complete.")
                 }
@@ -116,17 +124,33 @@ class FakeFtp(
                 "STOR" -> {
                     if (parent(arg) !in folders) { pasv?.close(); pasv = null; reply("553 No such directory."); continue }
                     reply("150 Opening data connection.")
-                    val bytes = try { data()?.use { it.getInputStream().readBytes() } } catch (e: Exception) { null }
-                    when {
-                        bytes == null -> reply("426 Connection closed; transfer aborted.")
-                        failStor -> reply("452 No space left on device.")
-                        else -> { files[arg] = bytes; reply("226 Transfer complete.") }
-                    }
+                    val socket = try { data() } catch (e: Exception) { null }
+                    if (socket == null) { reply("425 Can't open data connection."); continue }
+                    // Like a real disk: opening truncates, bytes land as they arrive, and a file
+                    // deleted meanwhile is not brought back.
+                    files[arg] = ByteArray(0)
+                    val whole = try {
+                        socket.use { s ->
+                            val buffer = ByteArray(65_536)
+                            while (true) {
+                                val n = s.getInputStream().read(buffer)
+                                if (n < 0) break
+                                files.computeIfPresent(arg) { _, old -> old + buffer.copyOf(n) }
+                            }
+                        }
+                        true
+                    } catch (e: Exception) { false }
+                    reply(when {
+                        !whole -> "426 Connection closed; transfer aborted."
+                        failStor -> "452 No space left on device."
+                        else -> "226 Transfer complete."
+                    })
                 }
                 "RNFR" -> if (exists(arg)) { renameFrom = arg; reply("350 Ready for RNTO.") } else reply("550 No such file or directory.")
                 "RNTO" -> {
                     val from = renameFrom ?: run { reply("503 RNFR first."); null } ?: continue
                     renameFrom = null
+                    if (failRename) { reply("553 Rename failed."); continue }
                     fun <V> moveKeys(map: MutableMap<String, V>) = map.keys.filter { it == from || it.startsWith("$from/") }
                         .forEach { k -> map[arg + k.removePrefix(from)] = map.remove(k)!! }
                     fun moveSet(set: MutableSet<String>) = set.filter { it == from || it.startsWith("$from/") }

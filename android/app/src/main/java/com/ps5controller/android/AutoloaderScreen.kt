@@ -102,14 +102,9 @@ fun AutoloaderScreen(
         if (picked.isEmpty()) return
         adding = true
         scope.launch {
-            // Read off the main thread: a picked file can come from a slow provider.
-            val files = withContext(Dispatchers.IO) {
-                picked.map { p ->
-                    val bytes = runCatching { open(p).use { it.readBytes() } }
-                    name(p) to { bytes.getOrThrow().inputStream() }
-                }
-            }
-            loader.add(files)
+            // Copy off the main thread: a picked file can come from a slow provider.
+            val staged = withContext(Dispatchers.IO) { loader.stage(picked.map { p -> name(p) to { open(p) } }) }
+            loader.append(staged)
             adding = false
         }
     }

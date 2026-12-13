@@ -90,11 +90,14 @@ class FtpBrowser(
     private var customHost = ""
     private var selectedPS5 = ""
     private var transferJob: Job? = null
+    private var generation = 0   // bumped by [connect]: results from before it are dropped
 
     // connecting
 
     /** Called when the screen opens: checks whether an FTP server is running. */
     suspend fun connect(selectedIP: String) {
+        val mine = ++generation
+        _loading.value = false   // a listing still running for the old address no longer counts
         if (selectedIP != selectedPS5) {          // a different PS5 was chosen: start fresh
             selectedPS5 = selectedIP
             customHost = ""
@@ -112,7 +115,7 @@ class FtpBrowser(
         _phase.value = Phase.Checking
         val result = probe(target, port, 3.0)
         currentCoroutineContext().ensureActive()
-        if (target != _host.value) return
+        if (mine != generation) return
         when (result) {
             PortState.OPEN -> load(_path.value)
             PortState.REFUSED -> _phase.value = Phase.NotRunning
@@ -156,8 +159,10 @@ class FtpBrowser(
     suspend fun load(folder: String) {
         if (_loading.value) return
         _loading.value = true
+        val mine = generation
         try {
             val list = withClient { it.list(folder) }
+            if (mine != generation) return
             _path.value = folder
             _entries.value = list
             _phase.value = Phase.Ready
@@ -165,6 +170,7 @@ class FtpBrowser(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (mine != generation) return
             if (_phase.value == Phase.Ready) {
                 _notice.value = "Couldn't open $folder. ${e.message}"
             } else {
@@ -172,21 +178,22 @@ class FtpBrowser(
                 _phase.value = Phase.Failed(e.message ?: "")
             }
         } finally {
-            _loading.value = false
+            if (mine == generation) _loading.value = false
         }
     }
 
     /** Opens a folder. A shortcut that turns out to lead to a file is then shown as one. */
     suspend fun open(item: FtpItem) {
         if (_loading.value) return
+        val mine = generation
         load(item.path)
-        if (!item.entry.isLink || _path.value == item.path || _phase.value != Phase.Ready) return
+        if (mine != generation || !item.entry.isLink || _path.value == item.path || _phase.value != Phase.Ready) return
         val isFile = try {
             withClient { leadsToFile(it, item) }
         } catch (e: FtpException) {
             false
         }
-        if (!isFile || _path.value != item.parent) return
+        if (!isFile || mine != generation || _path.value != item.parent) return
         _entries.update { list -> list.map { if (it.name == item.name) it.copy(isFolder = false) else it } }
         _notice.value = null
     }
@@ -222,6 +229,11 @@ class FtpBrowser(
     // transfers
 
     fun download(item: FtpItem) {
+        // The phone holds it twice: the temporary copy, then the saved one. A shortcut's size is unknown.
+        if (!item.entry.isLink && item.entry.size > freeSpace() / 2) {
+            _notice.value = "Not enough free space on the phone to download ${item.name}."
+            return
+        }
         val destination = temporaryFile(item.name)
         // A shortcut's listed size is the length of its target, not of the file.
         run("Downloading ${item.name}", total = if (item.entry.isLink) 0 else item.entry.size, reloads = false) { client ->
@@ -245,8 +257,19 @@ class FtpBrowser(
 
     fun upload(name: String, size: Long, source: () -> InputStream) {
         val remote = FtpClient.join(_path.value, name)
+        // Never straight over the target: a cut upload would destroy the file it replaces.
+        val temporary = FtpClient.join(_path.value, ".upload-${UUID.randomUUID()}.part")
+        val server = settings()
         run("Uploading $name", total = size, success = "Uploaded.") { client ->
-            client.upload(source, remote) { _transferred.value = it }
+            var done = false
+            try {
+                client.upload(source, temporary) { _transferred.value = it }
+                client.rename(temporary, remote)
+                done = true
+            } finally {
+                // A new connection: the old one may still owe a reply.
+                if (!done) withContext(NonCancellable) { runCatching { withClient(server) { it.deleteFile(temporary) } } }
+            }
         }
     }
 
@@ -372,7 +395,7 @@ class FtpBrowser(
         transferJob = scope.launch {
             var message = success
             try {
-                withClient(work)
+                withClient(work = work)
             } catch (e: Exception) {
                 message = if (!isActive) "Cancelled. Some of it may already be done."
                 else "$title failed. ${e.message}"
@@ -404,9 +427,11 @@ class FtpBrowser(
         return File(File(tempDir, UUID.randomUUID().toString()), safe)
     }
 
+    private fun settings() = FtpSettings(_host.value, port, username, password)
+
     /** Connects, logs in, does one thing, disconnects. */
-    private suspend fun <T> withClient(work: suspend (FtpClient) -> T): T =
-        FtpClient(FtpSettings(_host.value, port, username, password)).use {
+    private suspend fun <T> withClient(server: FtpSettings = settings(), work: suspend (FtpClient) -> T): T =
+        FtpClient(server).use {
             it.logIn()
             work(it)
         }

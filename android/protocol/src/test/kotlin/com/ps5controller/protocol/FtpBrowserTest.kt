@@ -4,8 +4,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -18,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.InputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 
@@ -226,5 +229,136 @@ class FtpBrowserTest {
         assertNull(browser.transferName.value)
         for (verb in listOf("DELE", "RMD", "RNFR")) assertEquals(verb, emptyList<String>(), ftp.commandsStartingWith(verb))
         assertTrue("/data" in ftp.folders && "/data/save.bin" in ftp.files)
+    }
+
+    /** Cleanup on the PS5 is best effort, so it may land a moment after the notice. */
+    private suspend fun eventually(check: () -> Boolean) = withTimeout(5_000) { while (!check()) delay(50) }
+
+    // Audit fix 1: an upload never writes straight over the file it replaces. It STORs to another
+    // name in the same folder and, only after the 2xx reply, renames that onto the final name.
+    @Test(timeout = 20_000) fun uploadReplacesTheFileOnlyAfterTheServerConfirms() = runBlocking<Unit> {
+        ftp.file("/data/save.bin", "original".toByteArray())
+        val browser = connected()
+        browser.load("/data")
+        val fresh = elf(200_000)
+        browser.upload("save.bin", fresh.size.toLong()) { fresh.inputStream() }
+        assertEquals("Uploaded.", browser.awaitNotice())
+
+        assertArrayEquals(fresh, ftp.files["/data/save.bin"])
+        assertEquals(setOf("/data/save.bin"), ftp.files.keys)
+        val stor = ftp.commandsStartingWith("STOR")
+        assertEquals(1, stor.size)
+        val temp = stor[0].removePrefix("STOR ")
+        assertTrue(temp, temp != "/data/save.bin" && temp.startsWith("/data/") && '/' !in temp.removePrefix("/data/"))
+        assertEquals(listOf("RNFR $temp"), ftp.commandsStartingWith("RNFR"))
+        assertEquals(listOf("RNTO /data/save.bin"), ftp.commandsStartingWith("RNTO"))
+        assertTrue(ftp.commands.indexOf(stor[0]) < ftp.commands.indexOf("RNFR $temp"))
+    }
+
+    // Audit fix 1: a refused upload (452, the partial file stays on the PS5) or a refused rename
+    // leaves the original's bytes, and the temporary file is deleted.
+    @Test(timeout = 30_000) fun failedUploadKeepsTheOriginal() = runBlocking<Unit> {
+        ftp.file("/data/save.bin", "original".toByteArray())
+        val browser = connected()
+        browser.load("/data")
+        val fresh = elf(100_000)
+        for (failure in listOf("stor", "rename")) {
+            ftp.failStor = failure == "stor"
+            ftp.failRename = failure == "rename"
+            browser.upload("save.bin", fresh.size.toLong()) { fresh.inputStream() }
+            val message = browser.awaitNotice()
+            assertTrue("$failure: $message", message.startsWith("Uploading save.bin failed."))
+            eventually { ftp.files.keys == setOf("/data/save.bin") }
+            assertArrayEquals(failure, "original".toByteArray(), ftp.files["/data/save.bin"])
+        }
+    }
+
+    // Audit fix 1: cancelling mid-upload leaves the original's bytes; the partial temporary file is deleted.
+    @Test(timeout = 30_000) fun cancelledUploadKeepsTheOriginal() = runBlocking<Unit> {
+        ftp.file("/data/save.bin", "original".toByteArray())
+        val browser = connected()
+        browser.load("/data")
+        val slow = object : InputStream() {   // 2 MB at about 160 KB/s: still sending when cancelled
+            var left = 2_000_000
+            override fun read(): Int { val one = ByteArray(1); return if (read(one, 0, 1) < 0) -1 else 0 }
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (left <= 0) return -1
+                Thread.sleep(50)
+                val n = minOf(len, 8_192, left)
+                left -= n
+                return n
+            }
+        }
+        browser.upload("save.bin", 2_000_000) { slow }
+        withTimeout(10_000) { browser.transferred.first { it > 0 } }
+        browser.cancelTransfer()
+        assertEquals("Cancelled. Some of it may already be done.", browser.awaitNotice())
+        eventually { ftp.files.keys == setOf("/data/save.bin") }
+        assertArrayEquals("original".toByteArray(), ftp.files["/data/save.bin"])
+        assertTrue(ftp.commandsStartingWith("RNFR").isEmpty())
+    }
+
+    // Audit fix 3: Download refuses, before any RETR, a file whose size * 2 is more than the free space
+    // (the phone holds it twice: the temporary copy, then the saved one). A shortcut's size is unknown: not checked.
+    @Test(timeout = 20_000) fun downloadRefusesWhenTwiceTheSizeDoesNotFit() = runBlocking<Unit> {
+        ftp.file("/data/big.bin", ByteArray(1000))
+        ftp.file("/data/target.bin", ByteArray(5000))
+        ftp.link("/data/filelink", "/data/target.bin")
+        val browser = connected(freeSpace = { 1500L })
+        browser.load("/data")
+
+        browser.download(browser.item("big.bin"))
+        assertEquals("Not enough free space on the phone to download big.bin.", browser.awaitNotice())
+        assertTrue(ftp.commandsStartingWith("RETR").isEmpty())
+        assertNull(browser.downloaded.value)
+
+        browser.open(browser.item("filelink"))
+        browser.download(browser.item("filelink"))
+        withTimeout(10_000) { browser.downloaded.first { it != null } }
+        assertEquals(listOf("RETR /data/filelink"), ftp.commandsStartingWith("RETR"))
+        browser.clearDownloaded()
+    }
+
+    /**
+     * Audit fix 4. Runs [first] (a connect whose listing [slow] holds back 2 s), then [second] while
+     * that LIST is in flight. Both run on one thread, like the app's main thread. [second] must not
+     * wait for the slow listing, must end Ready with the new listing, and the old result must not
+     * replace it when it arrives.
+     */
+    private suspend fun secondLoadWins(browser: FtpBrowser, slow: FakeFtp, first: suspend () -> Unit, second: suspend () -> Unit) = coroutineScope {
+        slow.listDelayMs = 2_000
+        val old = launch { first() }
+        withTimeout(5_000) { while (slow.commands.none { it == "LIST" }) delay(20) }
+        withTimeout(1_500) { second() }
+        assertEquals(FtpBrowser.Phase.Ready, browser.phase.value)
+        assertEquals(listOf("fast"), browser.entries.value.map { it.name })
+        old.join()
+        assertEquals(FtpBrowser.Phase.Ready, browser.phase.value)
+        assertEquals(listOf("fast"), browser.entries.value.map { it.name })
+        assertEquals("/", browser.path.value)
+    }
+
+    @Test(timeout = 20_000) fun newPS5WinsOverASlowListing() = runBlocking<Unit> {
+        ftp.folder("/slow")
+        FakeFtp(bindAddress = "127.0.0.2", bindPort = ftp.port).use { other ->   // a second PS5, same port
+            other.folder("/fast")
+            val browser = FtpBrowser(scope, cache)
+            browser.saveSettings(host = "", port = ftp.port, username = "anonymous", password = "")
+            secondLoadWins(browser, ftp, { browser.connect(selectedIP = "127.0.0.1") }, { browser.connect(selectedIP = "127.0.0.2") })
+            assertEquals("127.0.0.2", browser.host.value)
+        }
+    }
+
+    @Test(timeout = 20_000) fun newPortWinsOverASlowListing() = runBlocking<Unit> {
+        ftp.folder("/slow")
+        FakeFtp().use { other ->
+            other.folder("/fast")
+            val browser = FtpBrowser(scope, cache)
+            browser.saveSettings(host = "", port = ftp.port, username = "anonymous", password = "")
+            secondLoadWins(browser, ftp, { browser.connect(selectedIP = "127.0.0.1") }) {
+                browser.saveSettings(host = "", port = other.port, username = "anonymous", password = "")
+                browser.connect(selectedIP = "127.0.0.1")
+            }
+        }
     }
 }
