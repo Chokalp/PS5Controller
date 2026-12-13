@@ -7,7 +7,7 @@
 - Behaviour copies the iOS app. The Swift files in `../PS5Controller/` are the specification, except where "Fixes carried into the port" below says otherwise.
 - The 12 payloads listed in `EssentialsScreen.swift` bundled in the APK, taken from `../PS5Controller/extras/` (not `ftpsrv-ps4.elf`).
 - The controller disconnects when the app leaves the foreground.
-- Phone: OnePlus 12, ColorOS 17 (Android 17). Request `ACCESS_LOCAL_NETWORK` when targeting SDK 37.
+- Phone: OnePlus 12, OxygenOS 13.1 (Android 13). Request `ACCESS_LOCAL_NETWORK` only on Android 17+ (not needed on this phone).
 - PS5: firmware 11.60. 13.60 is a goal but stays "untested" until each payload is checked. The console must not be updated without the owner deciding to.
 - Build without Android Studio or an emulator. JDK and SDK installed under the home folder; disk space is tight (about 5 GB free at the start).
 
@@ -20,6 +20,11 @@ From an audit of the iOS app. The port does these instead of copying the Swift.
 5. (step 5) When `CWD` fails for a listing entry that is a symlink, show it as a file (View/Download) instead of an error.
 6. (step 5) Copy and Duplicate refuse a file bigger than the phone's free space, before any transfer.
 7. (step 6) `keepOriginal` returns the snapshot it took and `backUp` reuses it. `loadBackups` after a change does not call `keepOriginal` again. After a successful backup, delete all but the newest 20 dated copies; never the original.
+
+8. (step 2) Owner's console runs Payload Manager (pldmgr 0.6.6, HTTP on 8084) with kstuff-ng and OnionHEN. OnionHEN's loader binds 127.0.0.1 only, so no ELF loader is reachable on 9021 until the standard `elfldr` is loaded. When 9021 is refused and 8084 answers, the app offers "Start ELF loader" which calls the Payload Manager API (header `X-PLDMGR-Request: 1`; `POST /repository_install?id=elfldr` if the slot `repo/elfldr@…` is missing in `GET /list_payloads`, then `POST /loadpayload:<slot>`), then re-probes 9021. Everything else stays on 9021 as on iOS.
+
+## Console setup (owner, FW 11.60)
+Each boot: exploit, Payload Manager, then kstuff-ng, onionHEN, elfldr (9021), ftpsrv (2121), ps5upload (9180). The app only needs elfldr; it sends the rest itself from the bundled payloads. etaHEN experimental for 11.60 has no 9021 loader and FTP on 1337: not supported.
 
 ## Roles
 - Supervisor (main session, Fable): hands out one step at a time, reviews, commits.
