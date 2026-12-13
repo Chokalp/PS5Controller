@@ -185,7 +185,7 @@ private fun Title(modifier: Modifier) {
         ShapeRow(13f)
         Text("PS5 Controller", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Light, letterSpacing = 1.sp,
             style = TextStyle(shadow = Shadow(HackCyan.copy(alpha = 0.7f), blurRadius = 28f)))
-        Text("Developed by @mrcreator1", color = Color.White.copy(alpha = 0.65f), fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.5.sp,
+        Text("Original iOS by @mrcreator1", color = Color.White.copy(alpha = 0.65f), fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.5.sp,
             modifier = Modifier.clickable {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://x.com/mrcreator1"))) }   // no browser: do nothing, as SwiftUI Link
             }.padding(horizontal = 14.dp, vertical = 6.dp))
