@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ps5controller.protocol.readELF
 import com.ps5controller.protocol.statusText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -125,7 +126,7 @@ fun ELFUploaderScreen(link: Link, onClose: () -> Unit) {
                 val enabled = picked != null && link.consoleIP.isNotEmpty() && !sending
                 Row(
                     Modifier.fillMaxWidth().clickable(enabled = enabled) {
-                        send({ withContext(Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(picked!!)!!.use { it.readBytes() } }.getOrNull() } },
+                        send({ withContext(Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(picked!!)!!.use(::readELF) }.getOrNull() } },
                             "Sent. Check the PS5.")
                     }.padding(vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
