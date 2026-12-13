@@ -176,7 +176,7 @@ class AutoloaderTest {
         assertEquals("Done. Sent 2 files.", q.message.value)
     }
 
-    // Nothing to send: run does nothing.
+    // A run that fails on its first file still counts as ended (MainShell buzzes on runsEnded).
     @Test(timeout = 15_000) fun runsEndedCountsARunThatFailsAtOnce() {
         val q = queue()
         q.addBytes("notes.txt" to "not an elf".toByteArray())
@@ -184,6 +184,7 @@ class AutoloaderTest {
         waitFor(what = "runsEnded") { q.runsEnded.value == 1 }
     }
 
+    // Nothing to send: run does nothing.
     @Test fun runWithOnlyPausesDoesNothing() {
         val q = queue()
         q.addPause(atStart = true)
