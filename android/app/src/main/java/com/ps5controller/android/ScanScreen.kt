@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 
 val Secondary = Color.White.copy(0.6f)
 val Green = Color(0xFF30D158)
+val Yellow = Color(0xFFFFD60A)
 val Orange = Color(0xFFFF9F0A)
 val Red = Color(0xFFFF453A)
 

@@ -61,7 +61,7 @@ fun MainShell() {
     val haptic = LocalHapticFeedback.current
 
     Box(Modifier.fillMaxSize()) {
-        Background()
+        Background(paused = screen != MainScreen.Menu)
         AnimatedContent(screen, label = "screen", transitionSpec = {
             if (targetState == MainScreen.Menu) fadeIn() togetherWith (slideOutHorizontally { it } + fadeOut())
             else (slideInHorizontally { it } + fadeIn()) togetherWith fadeOut()

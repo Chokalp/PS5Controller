@@ -179,7 +179,7 @@ private fun Title(modifier: Modifier) {
             style = TextStyle(shadow = Shadow(HackCyan.copy(alpha = 0.7f), blurRadius = 28f)))
         Text("Developed by @mrcreator1", color = Color.White.copy(alpha = 0.65f), fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.5.sp,
             modifier = Modifier.clickable {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://x.com/mrcreator1")))
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://x.com/mrcreator1"))) }   // no browser: do nothing, as SwiftUI Link
             }.padding(horizontal = 14.dp, vertical = 6.dp))
     }
 }
@@ -272,7 +272,7 @@ private fun StatusBar(link: Link, modifier: Modifier) {
         LinkState.Connected -> "Online"; LinkState.LoaderOnly -> "Found"; LinkState.Connecting -> "Waiting"; else -> "Offline"
     }
     val color = if (link.consoleIP.isEmpty()) Color.Gray else when (link.state) {
-        LinkState.Connected -> Color.Green; LinkState.LoaderOnly -> HackCyan; LinkState.Connecting -> Color.Yellow; else -> Color.Gray
+        LinkState.Connected -> Green; LinkState.LoaderOnly -> HackCyan; LinkState.Connecting -> Yellow; else -> Color.Gray
     }
     Box(modifier, contentAlignment = Alignment.Center) {
         Row(

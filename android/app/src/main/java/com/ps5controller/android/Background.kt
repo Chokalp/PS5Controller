@@ -32,11 +32,12 @@ private val ribbons = listOf(
 
 /** A PS5-style backdrop: deep blue, slow ribbons of light and drifting sparks. */
 @Composable
-fun Background() {
+fun Background(paused: Boolean) {
     var time by remember { mutableDoubleStateOf(0.0) }
-    LaunchedEffect(Unit) {
-        val start = System.nanoTime()
-        while (true) {
+    val paths = remember { List(ribbons.size * 16) { Path() } }   // one per ribbon line, refilled each frame
+    LaunchedEffect(paused) {
+        val start = System.nanoTime() - (time * 1e9).toLong()   // resume where it stopped
+        while (!paused) {
             androidx.compose.runtime.withFrameNanos { time = (System.nanoTime() - start) / 1e9 }
         }
     }
@@ -47,9 +48,10 @@ fun Background() {
         val glowRadius = 340.dp.toPx()
         drawCircle(Brush.radialGradient(listOf(hex(0x2F7BFF, 0.4f), Color.Transparent), glowCenter, glowRadius), glowRadius, glowCenter)
 
-        for (ribbon in ribbons) for (line in 0 until 16) {
+        for ((index, ribbon) in ribbons.withIndex()) for (line in 0 until 16) {
             val k = line / 15f
-            val path = Path()
+            val path = paths[index * 16 + line]
+            path.reset()
             for (step in 0..40) {
                 val x = step / 40f
                 val t = time.toFloat()

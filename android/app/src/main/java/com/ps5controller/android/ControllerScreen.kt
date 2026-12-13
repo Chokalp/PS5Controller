@@ -109,7 +109,7 @@ private fun TopBar(link: Link, landscape: Boolean, activity: Activity?, onClose:
             Modifier.height(32.dp).background(Color.White.copy(0.08f), CircleShape).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(Modifier.size(8.dp).background(if (link.isLinked) Color.Green else Color.Red, CircleShape))
+            Box(Modifier.size(8.dp).background(if (link.isLinked) Green else Red, CircleShape))
             Text(if (link.isLinked) (link.consoleName ?: "PS5 connected") else "Not connected",
                 color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
