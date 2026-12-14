@@ -1,20 +1,25 @@
 # PS5Controller
 
-## Android
+- [Android version](#android-version), by Chokalp
+- [iPhone version](#iphone-version-original), the original by @mrcreator1
+
+---
+
+# Android version
 
 Android version by [Chokalp](https://github.com/Chokalp), a port of the iPhone app (Android 10 or newer). Tested on a OnePlus 12 (Android 13) with a PS5 on firmware 11.60. Other phones and firmware versions are untested.
 
-### Video demo
+## Video demo
 
 [Watch the Android app in action](https://photos.app.goo.gl/iLiUkkGdqsieuYef9).
 
-### Install
+## Install
 
 1. On your phone, download **ps5controller-android-1.0.1.apk** from the [1.0.1 release](https://github.com/Chokalp/PS5Controller/releases/tag/v1.0.1).
 2. Open the file. When Android asks, allow your browser to install apps, then tap **Install**.
 3. Open **PS5 Controller**.
 
-### Before you open the app
+## Before you open the app
 
 1. Jailbreak your PS5 and **launch elfldr** (port 9021). Do this again after every reboot.
 2. Put the phone and the PS5 on the same Wi-Fi.
@@ -22,12 +27,12 @@ Android version by [Chokalp](https://github.com/Chokalp), a port of the iPhone a
 
 kstuff-ng is normally already loaded on a jailbroken console: do not send it a second time on the same boot.
 
-### FTP and Fan Control
+## FTP and Fan Control
 
 - **FTP:** send **FTP Server** from Packages.
 - **Fan:** send **PS5 Upload** from Packages, then on the PS5 open PS5 Upload → Settings → turn on **Allow other devices on the network** (only on a network you trust). Also send **FTP Server**: the app backs up your fan setting before any change. The fan is real hardware: try a slightly cooler target first.
 
-### Differences from the iPhone app
+## Differences from the iPhone app
 
 - A green **Sent** button in Packages shows what the app has already sent.
 - The Autoloader can also add the payloads that come with the app.
@@ -35,7 +40,7 @@ kstuff-ng is normally already loaded on a jailbroken console: do not send it a s
 - Copy, Duplicate and Download are refused when the phone does not have enough free space.
 - The fan's original setting is read back before it is kept, and the newest 20 dated backups are kept.
 
-### Build the APK yourself
+## Build the APK yourself
 
 You need JDK 17 and the Android SDK (platform 37.1).
 
@@ -44,7 +49,7 @@ cd android
 ./gradlew :protocol:test assembleDebug
 ```
 
-### Run the unit tests
+## Run the unit tests
 
 ```
 cd android
@@ -55,13 +60,15 @@ You need JDK 17 and the Android SDK. No phone or PS5 is needed. The HTML report 
 
 GitHub Actions runs the tests and builds the APK on each push and pull request that changes `android/` ([workflow](.github/workflows/android-tests.yml)).
 
-### Publish a release
+## Publish a release
 
 1. Once only: add the repository secret `ANDROID_KEYSTORE_BASE64` (the signing keystore, base64 encoded) under **Settings → Secrets and variables → Actions**.
 2. Raise `versionCode` and `versionName` in `android/app/build.gradle.kts`, then commit.
 3. Push a matching tag, for example `v1.0.2`. GitHub Actions tests, builds, signs and publishes the release.
 
-## iPhone app (original)
+---
+
+# iPhone version (original)
 
 An all-in-one iPhone tool for a jailbroken PS5: send payloads, run them in order, browse files, control the fan, use your phone as a controller, and install handy packages.
 
