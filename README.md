@@ -40,6 +40,17 @@ cd android
 ./gradlew :protocol:test assembleDebug
 ```
 
+### Run the unit tests
+
+```
+cd android
+./gradlew :protocol:test
+```
+
+You need JDK 17 and the Android SDK. No phone or PS5 is needed. The HTML report is in `android/protocol/build/reports/tests/test/index.html`.
+
+GitHub Actions runs the same command on each push and pull request that changes `android/` ([workflow](.github/workflows/android-tests.yml)).
+
 ## iPhone app (original)
 
 An all-in-one iPhone tool for a jailbroken PS5: send payloads, run them in order, browse files, control the fan, use your phone as a controller, and install handy packages.
