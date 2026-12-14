@@ -166,8 +166,49 @@ You need JDK 17 and the Android SDK. No phone or PS5 is needed. The HTML report 
 
 GitHub Actions runs the tests and builds the APK on each push and pull request that changes `android/` ([workflow](.github/workflows/android-tests.yml)).
 
+## Run the CI
+
+- It starts by itself when you push a change in `android/`, or open a pull request with one. It runs the tests, then builds the APK.
+- To run it again, open the **Actions** tab, click a run, then **Re-run all jobs**.
+- In a new fork, enable workflows in the **Actions** tab first.
+
 ## Publish a release
 
-1. Once only: add the repository secret `ANDROID_KEYSTORE_BASE64` (the signing keystore, base64 encoded) under **Settings → Secrets and variables → Actions**.
-2. Raise `versionCode` and `versionName` in `android/app/build.gradle.kts`, then commit.
-3. Push a matching tag, for example `v1.0.2`. GitHub Actions tests, builds, signs and publishes the release.
+### 1. Create the signing key (once only)
+
+Skip this if you already have `~/.android/debug.keystore`: phones only accept an update signed with the same key. Back the file up, and never commit it.
+
+```
+mkdir -p ~/.android
+keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android \
+  -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+```
+
+The workflow only publishes APKs signed with the key of the existing releases. With a new key, put its SHA-256 fingerprint (lower case, no colons) in the signature check of [the workflow](.github/workflows/android-tests.yml):
+
+```
+keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep SHA256:
+```
+
+The workflow also publishes only in `Chokalp/PS5Controller`. In another fork, change that name too.
+
+### 2. Add the key to GitHub (once only)
+
+Print the key as text (on macOS, use `base64 -i` instead of `base64 -w0`):
+
+```
+base64 -w0 ~/.android/debug.keystore
+```
+
+In **Settings → Secrets and variables → Actions**, create a secret named `ANDROID_KEYSTORE_BASE64` and paste the text. Do not share it anywhere else.
+
+### 3. Release
+
+Raise `versionCode` and `versionName` in `android/app/build.gradle.kts`, commit, then push a tag that matches `versionName`:
+
+```
+git tag v1.0.2
+git push <remote> android v1.0.2
+```
+
+GitHub Actions tests, builds, signs and publishes the release. Then update the download link under **Install**.
