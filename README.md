@@ -53,7 +53,13 @@ cd android
 
 You need JDK 17 and the Android SDK. No phone or PS5 is needed. The HTML report is in `android/protocol/build/reports/tests/test/index.html`.
 
-GitHub Actions runs the same command on each push and pull request that changes `android/` ([workflow](.github/workflows/android-tests.yml)).
+GitHub Actions runs the tests and builds the APK on each push and pull request that changes `android/` ([workflow](.github/workflows/android-tests.yml)).
+
+### Publish a release
+
+1. Once only: add the repository secret `ANDROID_KEYSTORE_BASE64` (the signing keystore, base64 encoded) under **Settings → Secrets and variables → Actions**.
+2. Raise `versionCode` and `versionName` in `android/app/build.gradle.kts`, then commit.
+3. Push a matching tag, for example `v1.0.2`. GitHub Actions tests, builds, signs and publishes the release.
 
 ## iPhone app (original)
 
