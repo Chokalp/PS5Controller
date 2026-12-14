@@ -4,7 +4,7 @@
 
 Android version by [Chokalp](https://github.com/Chokalp), a port of the iPhone app (Android 10 or newer). Tested on a OnePlus 12 (Android 13) with a PS5 on firmware 11.60. Other phones and firmware versions are untested.
 
-### Install
+
 
 1. On your phone, download **ps5controller-android-1.0.1.apk** from the [1.0.1 release](https://github.com/Chokalp/PS5Controller/releases/tag/v1.0.1).
 2. Open the file. When Android asks, allow your browser to install apps, then tap **Install**.
