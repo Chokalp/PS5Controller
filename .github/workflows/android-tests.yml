@@ -12,7 +12,22 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :protocol:test
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     env:
       RELEASE: ${{ github.repository == 'Chokalp/PS5Controller' && startsWith(github.ref, 'refs/tags/v') }}
@@ -37,7 +52,7 @@ jobs:
           mkdir -p ~/.android
           echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
 
-      - run: ./gradlew :protocol:test assembleDebug
+      - run: ./gradlew assembleDebug
 
       - name: Check the tag and the signature
         if: env.RELEASE == 'true'
