@@ -105,10 +105,6 @@ Payload Manager, kstuff-ng 1.04, FTP Server, ShadowMount+, PS5 Upload, BFpilot, 
 
 Open `PS5Controller.xcodeproj` in Xcode (iOS 26.5 or newer), choose your own signing team and bundle identifier, and run it on your iPhone.
 
-## Notes
-
-Made for use on your own console. The app only talks to the address you choose, and nothing connects until you confirm.
-
 ---
 
 # Android version
@@ -212,3 +208,9 @@ git push <remote> android v1.0.2
 ```
 
 GitHub Actions tests, builds, signs and publishes the release. Then update the download link under **Install**.
+
+---
+
+## Notes
+
+Made for use on your own console. The app only talks to the address you choose, and nothing connects until you confirm.
