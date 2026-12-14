@@ -127,7 +127,7 @@ Android version by [Chokalp](https://github.com/Chokalp), a port of the iPhone a
 
 ## Before you open the app
 
-1. Jailbreak your PS5 and **launch elfldr** (port 9021). Do this again after every reboot.
+1. Jailbreak your PS5 and **launch elfldr**. Do this again after every reboot.
 2. Put the phone and the PS5 on the same Wi-Fi.
 3. In the app, open **Scan** and pick your PS5.
 
