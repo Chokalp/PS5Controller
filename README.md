@@ -6,7 +6,7 @@ Android version by [Chokalp](https://github.com/Chokalp), a port of the iPhone a
 
 ### Install
 
-1. On your phone, download **ps5controller-android-1.0.0.apk** from the [1.0.0 release](https://github.com/Chokalp/PS5Controller/releases/tag/v1.0.0).
+1. On your phone, download **ps5controller-android-1.0.1.apk** from the [1.0.1 release](https://github.com/Chokalp/PS5Controller/releases/tag/v1.0.1).
 2. Open the file. When Android asks, allow your browser to install apps, then tap **Install**.
 3. Open **PS5 Controller**.
 
